@@ -6129,6 +6129,15 @@ async function init_gm_menu() {
                 if ( dark_query.addEventListener ) {
                     dark_query.addEventListener( 'change', apply_ui );
                 }
+                // auto theme: follow x when its theme changes while the window is open (one observer, two attributes)
+                if ( init_gm_menu.theme_observer ) {
+                    init_gm_menu.theme_observer.disconnect();
+                }
+                if ( is_react_twitter() ) {
+                    init_gm_menu.theme_observer = new MutationObserver( apply_ui );
+                    init_gm_menu.theme_observer.observe( d.documentElement, { attributes : true, attributeFilter : [ 'data-theme' ] } );
+                    init_gm_menu.theme_observer.observe( d.body, { attributes : true, attributeFilter : [ 'data-nightmode' ] } );
+                }
                 apply_ui();
                 frame_doc.querySelector( `#${config_id}_resetLink` ).addEventListener( 'click', () => setTimeout( () => { apply_ui(); sync_button_text(); sync_enabled(); }, 0 ) );
                 

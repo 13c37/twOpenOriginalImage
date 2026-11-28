@@ -241,6 +241,10 @@ async def new_client(p):
         fr=[f for f in pg.frames if f!=pg.main_frame][0]
         got=await fr.evaluate("()=>document.body.dataset.theme")
         check(f'L10 settings auto theme follows x ({want}), not the system ({scheme})', got==want, got)
+        if want=='dark':
+            await ev(pg,"()=>{document.documentElement.dataset.theme='light'}"); await pg.wait_for_timeout(300)
+            got=await fr.evaluate("()=>document.body.dataset.theme")
+            check('L12 settings auto theme switches when x switches to light while open', got=='light', got)
         await b.close()
 
 async def main():
