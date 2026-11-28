@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.40
+// @version         0.1.41
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -170,10 +170,15 @@ var DEBUG = false,
     is_twitter = make_is_url_function( /^https?:\/\/(?:mobile\.)?(twitter|x)\.com\// ),
     is_tweetdeck = make_is_url_function( /^https?:\/\/tweetdeck\.(twitter|x)\.com\// ),
     is_media_url = make_is_url_function( /^https?:\/\/pbs\.twimg\.com\/media\// ),
-    // [2026-11] x's redesigned web client: no div#react-root / data-testid / <time>, the <html> element carries data-app-version
+    // [2026-11] x's redesigned web client: no div#react-root / data-testid / <time>, the <html> element carries data-app-version.
+    // the entry script tells the two clients apart most reliably: abs.twimg.com/x-web/x-web/entry-client*.js (new)
+    // vs abs.twimg.com/responsive-web/client-web*/main.*.js (old). idea from control panel for twitter (mit), see docs/x-new-ui-notes.md
     is_new_x_client = ( () => {
         const
-            is_new_x_client = ( ! d.querySelector( 'div#react-root' ) ) && d.documentElement.hasAttribute( 'data-app-version' ) && is_twitter();
+            script_urls = [ ... d.querySelectorAll( 'script[src*="abs.twimg.com/"]' ) ].map( ( script ) => script.getAttribute( 'src' ) ),
+            has_new_entry = script_urls.some( ( url ) => /\/x-web\/[^?#]*entry-client[^\/?#]*\.js/.test( url ) ),
+            has_old_entry = script_urls.some( ( url ) => /\/responsive-web\/client-web[^\/]*\/main\.[^\/?#]+\.js/.test( url ) ),
+            is_new_x_client = is_twitter() && ( has_new_entry || ( ( ! has_old_entry ) && ( ! d.querySelector( 'div#react-root' ) ) && d.documentElement.hasAttribute( 'data-app-version' ) ) );
         return () => is_new_x_client;
     } )(),
     is_react_page = ( () => {
@@ -461,6 +466,13 @@ var is_extension = ( function () {
 var body_computed_style = getComputedStyle( d.body );
 
 function is_night_mode() {
+    if ( is_new_x_client() ) {
+        // new client: <html data-theme="dark|light"> (no dim any more); reading it is cheaper than a computed style
+        const theme = d.documentElement.getAttribute( 'data-theme' );
+        if ( ( theme == 'dark' ) || ( theme == 'light' ) ) {
+            return ( theme == 'dark' );
+        }
+    }
     if ( is_react_page() ) {
         // 新 Twitter 用判定
         try {
@@ -950,21 +962,53 @@ function get_photo_urls_from_react( tweet_element ) {
 
 
 // [2026-11] x's redesigned web client (is_new_x_client()): a post is an <article> (a quoted post is an <article> inside it),
-// each photo is an inert <img> covered by a link to ".../status/ID/photo/N".
+// each photo is an inert <img> covered by (or wrapped in) a link to ".../status/ID/photo/N".
+// photo and link are paired through their closest common box that holds just one photo link, so extra wrappers
+// (e.g. the scroller of x's media carousel) don't matter.
 const NEW_X_PHOTO_LINK_SELECTOR = 'a[href*="/status/"][href*="/photo/"]';
+const NEW_X_PHOTO_IMG_SELECTOR = 'img[src*="//pbs.twimg.com/media/"]';
 
 
 function get_photo_link_on_new_x_client( img ) {
-    const article = img.closest( 'article' );
+    const
+        article = img.closest( 'article' ),
+        wrapping_link = img.closest( NEW_X_PHOTO_LINK_SELECTOR );
 
+    if ( wrapping_link ) {
+        return wrapping_link;
+    }
     for ( let node = img.parentElement; node && ( node !== article ); node = node.parentElement ) {
-        const photo_link = node.querySelector( ':scope > ' + NEW_X_PHOTO_LINK_SELECTOR );
-        if ( photo_link ) {
-            return photo_link;
+        const photo_links = node.querySelectorAll( NEW_X_PHOTO_LINK_SELECTOR );
+        if ( 1 < photo_links.length ) {
+            return null;
+        }
+        if ( photo_links.length == 1 ) {
+            return photo_links[ 0 ];
         }
     }
     return null;
 } // end of get_photo_link_on_new_x_client()
+
+
+function get_img_of_photo_link_on_new_x_client( photo_link ) {
+    const
+        article = photo_link.closest( 'article' ),
+        inner_img = photo_link.querySelector( NEW_X_PHOTO_IMG_SELECTOR );
+
+    if ( inner_img ) {
+        return inner_img;
+    }
+    for ( let node = photo_link.parentElement; node && ( node !== article ); node = node.parentElement ) {
+        if ( 1 < node.querySelectorAll( NEW_X_PHOTO_LINK_SELECTOR ).length ) {
+            return null;
+        }
+        const img = node.querySelector( NEW_X_PHOTO_IMG_SELECTOR );
+        if ( img ) {
+            return img;
+        }
+    }
+    return null;
+} // end of get_img_of_photo_link_on_new_x_client()
 
 
 function get_photo_urls_from_new_x_client( img ) {
@@ -4110,9 +4154,7 @@ function initialize( user_options ) {
 
                 if ( is_new_x_client() ) {
                     // the photo next to each photo link (alt texts and labels are not reliable: real descriptions / localized)
-                    img_objects = to_array( container.querySelectorAll( NEW_X_PHOTO_LINK_SELECTOR ) ).map( ( photo_link ) => {
-                        return photo_link.parentElement && photo_link.parentElement.querySelector( 'img[src*="//pbs.twimg.com/media/"]' );
-                    } ).filter( ( img_object ) => {
+                    img_objects = to_array( container.querySelectorAll( NEW_X_PHOTO_LINK_SELECTOR ) ).map( get_img_of_photo_link_on_new_x_client ).filter( ( img_object ) => {
                         return img_object && ( OPTIONS.SHOW_IMAGES_OF_QUOTE_TWEET || ( img_object.closest( 'article' ) === container ) );
                     } ).sort( ( img_object1, img_object2 ) => get_img_number( img_object1 ) - get_img_number( img_object2 ) );
                 }
@@ -5505,6 +5547,13 @@ function initialize( user_options ) {
                 css_rule_lines.push( button_selector + ':focus-visible{outline:2px solid rgba(29, 155, 240, 0.6); outline-offset:-2px;}' );
                 css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + '{color:rgb(113, 118, 123);}' );
                 css_rule_lines.push( 'body[data-nightmode="true"] ' + button_selector + ':hover{color:rgb(29, 155, 240);}' );
+                if ( is_new_x_client() ) {
+                    // new client: x's own colour tokens (follow its theme and accent colour); the values above stay as fallback.
+                    // ':root body' matches the specificity of the body[data-nightmode] rules above, so these win
+                    css_rule_lines.push( ':root body ' + button_selector + '{color:var(--x-fg-secondary, rgb(83, 100, 113)); font-family:var(--x-font-sans, ' + FONT_FAMILY + ');}' );
+                    css_rule_lines.push( ':root body ' + button_selector + ':hover{color:var(--x-fg-brand, rgb(29, 155, 240)); background-color:color-mix(in srgb, var(--x-fg-brand, rgb(29, 155, 240)) 10%, transparent);}' );
+                    css_rule_lines.push( ':root body ' + button_selector + ':focus-visible{outline-color:color-mix(in srgb, var(--x-fg-brand, rgb(29, 155, 240)) 60%, transparent);}' );
+                }
             }
             else if ( is_react_page() ) {
                 css_rule_lines.push( button_selector + '{background-image: linear-gradient(rgb(255, 255, 255), rgb(245, 248, 250)); background-color: rgb(245, 248, 250); color: rgb(102, 117, 127); cursor: pointer; display: inline-block; position: relative; border-width: 1px; border-style: solid; border-color: rgb(230, 236, 240); border-radius: 4px;}' );
@@ -5522,6 +5571,11 @@ function initialize( user_options ) {
         css_rule_lines.push( header_selector + ' .help-item{user-select:none;}' );
         css_rule_lines.push( header_selector + ' .help-item:hover, ' + header_selector + ' .' + SCRIPT_NAME + '_close_overlay:hover{color:rgb(29, 155, 240) !important;}' );
         css_rule_lines.push( header_selector + ' .' + SCRIPT_NAME + '_close_overlay{color:inherit !important; text-decoration:none !important;}' );
+        if ( is_new_x_client() ) {
+            // new client: same compact bar in x's colours (black / white, no dim blue), hover in the accent colour
+            css_rule_lines.push( night_header + '{background:var(--x-bg-primary, #000) !important; color:var(--x-fg-primary, #fff) !important; border-bottom-color:var(--x-border-normal, #2f3336) !important;}' );
+            css_rule_lines.push( header_selector + ' .help-item:hover, ' + header_selector + ' .' + SCRIPT_NAME + '_close_overlay:hover{color:var(--x-fg-brand, rgb(29, 155, 240)) !important;}' );
+        }
         css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_container{overscroll-behavior:contain;}' );
         css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_loading{text-transform:lowercase;}' );
         
@@ -5668,7 +5722,7 @@ async function init_gm_menu() {
                 "APPEARANCE": "外観",
                 "UI_THEME": "テーマ",
                 "UI_TRANSLUCENT": "パネルを少し透過",
-                "THEME_AUTO": "自動（システム）",
+                "THEME_AUTO": "自動（Xに合わせる）",
                 "THEME_DARK": "ダーク",
                 "THEME_LIGHT": "ライト",
                 "ORIGINAL_AUTHOR": "原作者",
@@ -5727,7 +5781,7 @@ async function init_gm_menu() {
                 "APPEARANCE": "Appearance",
                 "UI_THEME": "Theme",
                 "UI_TRANSLUCENT": "See-through panel",
-                "THEME_AUTO": "Auto (system)",
+                "THEME_AUTO": "Auto (match X)",
                 "THEME_DARK": "Dark",
                 "THEME_LIGHT": "Light",
                 "ORIGINAL_AUTHOR": "Original author",
@@ -5956,7 +6010,8 @@ async function init_gm_menu() {
                             return;
                         }
                         var theme = theme_field.node ? theme_field.node.value : GM_config.get( 'UI_THEME' ),
-                            dark = ( theme == 'dark' ) || ( ( theme == 'auto' ) && dark_query.matches );
+                            // auto: x's own display setting on x, the system setting elsewhere
+                            dark = ( theme == 'dark' ) || ( ( theme == 'auto' ) && ( is_react_twitter() ? is_night_mode() : dark_query.matches ) );
                         
                         body.dataset.theme = dark ? 'dark' : 'light';
                         body.classList.toggle( 'tooi-translucent', translucent_field.node ? translucent_field.node.checked : !! GM_config.get( 'UI_TRANSLUCENT' ) );
@@ -6073,6 +6128,15 @@ async function init_gm_menu() {
                 frame_doc.querySelector( `#${config_id}_wrapper` ).addEventListener( 'input', () => update_save_status(), false );
                 if ( dark_query.addEventListener ) {
                     dark_query.addEventListener( 'change', apply_ui );
+                }
+                // auto theme: follow x when its theme changes while the window is open (one observer, two attributes)
+                if ( init_gm_menu.theme_observer ) {
+                    init_gm_menu.theme_observer.disconnect();
+                }
+                if ( is_react_twitter() ) {
+                    init_gm_menu.theme_observer = new MutationObserver( apply_ui );
+                    init_gm_menu.theme_observer.observe( d.documentElement, { attributes : true, attributeFilter : [ 'data-theme' ] } );
+                    init_gm_menu.theme_observer.observe( d.body, { attributes : true, attributeFilter : [ 'data-nightmode' ] } );
                 }
                 apply_ui();
                 frame_doc.querySelector( `#${config_id}_resetLink` ).addEventListener( 'click', () => setTimeout( () => { apply_ui(); sync_button_text(); sync_enabled(); }, 0 ) );

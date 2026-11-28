@@ -59,9 +59,9 @@ def prepare():
 
 OV = "[id$=_image_overlay_container]"; LD = "[id$=_image_overlay_loading]"; HD = "[id$=_image_overlay_header]"
 
-async def setup(p, query='', locale='en-US', fixture='fixture.html', path='/home'):
+async def setup(p, query='', locale='en-US', fixture='fixture.html', path='/home', color_scheme='light'):
     b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None)
-    ctx = await b.new_context(viewport={'width': 1280, 'height': 720}, locale=locale)
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 720}, locale=locale, color_scheme=color_scheme)
     st = {'errs': [], 'reqs': [], 't0': time.time()}
     async def x(r): await r.fulfill(path=BASE / fixture, content_type='text/html')
     async def local(r):
@@ -76,6 +76,8 @@ async def setup(p, query='', locale='en-US', fixture='fixture.html', path='/home
         if orig: await asyncio.sleep(DELAY)
         n = (int(m.group(2)) - 1) % 20 + 1
         await r.fulfill(path=IMG / f'p{n}.{fm}', content_type='image/' + ('jpeg' if fm == 'jpg' else 'png'))
+    async def abs_(r): await r.fulfill(body='', content_type='application/javascript')  # entry script of the new client
+    await ctx.route('https://abs.twimg.com/**', abs_)
     await ctx.route('https://x.com/**', x); await ctx.route('https://local.test/**', local); await ctx.route('https://pbs.twimg.com/**', pbs)
     pg = await ctx.new_page()
     pg.on('pageerror', lambda e: st['errs'].append(str(e)))
@@ -176,7 +178,7 @@ async def new_client(p):
     b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True),**new)
     await pg.wait_for_timeout(500)
     got=await buttons(pg)
-    check('I1 new client: one button per photo post, in its action bar', got==[[a,True] for a in ['t111','t222','t333','t666','t777']], got)
+    check('I1 new client: one button per photo post, in its action bar', got==[[a,True] for a in ['t1010','t111','t222','t333','t666','t777']], got)
     if got:
         await pg.click('#t666 .twOpenOriginalImageButton button')
     shots=await shown(pg,6)
@@ -201,6 +203,49 @@ async def new_client(p):
     check('J4 status page: post url when only the quote has photos', got==['888_1'] and info==['https://x.com/dave/status/777','Dave','dave'], (got,info))
     check('J5 status page: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
+
+    # ---- L: carousel, detection, x's theme and accent colour ----
+    b,ctx,pg,st=await setup(p,**new)
+    await pg.click(photo('/cara/status/1010/photo/7')); got=await shown(pg,20); s=await status(pg)
+    check('L1 carousel (photo inside its link, all 20 in a scroller): every photo in order', got==ids('1010',20), (len(got),got[:3]))
+    check('L2 carousel: opens on the clicked photo', s=='7 / 20', s)
+    bar=await ev(pg,f"()=>{{const h=document.querySelector('{HD}');const c=getComputedStyle(h);return [c.backgroundColor,c.color]}}")
+    check('L3 dark mode bar uses x\'s black, not the old dim blue', bar==['rgb(0, 0, 0)','rgb(255, 255, 255)'], bar)
+    check('L4 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?flat=1',**new)
+    await pg.click(photo('/cara/status/1010/photo/5')); got=await shown(pg,20); s=await status(pg)
+    check('L11 carousel items that are the photo links themselves: each photo once, in order', got==ids('1010',20) and s=='5 / 20', (s,got[:4]))
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?noappver=1',**new)
+    await pg.click(photo('/nasa/status/111/photo/1')); got=await shown(pg,20)
+    check('L5 new client found by its entry script alone (no data-app-version)', got==ids('111',20), len(got))
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?notheme=1',path='/spacex/status/222',**new)
+    await pg.keyboard.press('v'); got=await shown(pg,1)
+    bg=await ev(pg,f"()=>getComputedStyle(document.querySelector('{HD}')).backgroundColor")
+    check('L6 no data-theme on <html>: falls back to the page colour (light)', got==['222_1'] and bg=='rgb(255, 255, 255)', bg)
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True)+'&accent=purple500',**new)
+    btn='#t222 .twOpenOriginalImageButton button'
+    c0=await ev(pg,f"()=>getComputedStyle(document.querySelector('{btn}')).color")
+    await pg.hover(btn); await pg.wait_for_timeout(400)
+    c1=await ev(pg,f"()=>getComputedStyle(document.querySelector('{btn}')).color")
+    check('L7 post button: x\'s secondary text colour (dark)', c0=='rgb(113, 118, 123)', c0)
+    check('L8 post button hover: x\'s accent colour', c1=='rgb(120, 86, 255)', c1)
+    check('L9 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    for q,scheme,want in [('?light=1','dark','light'),('','light','dark')]:
+        b,ctx,pg,st=await setup(p,q,color_scheme=scheme,**new)
+        await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(800)
+        fr=[f for f in pg.frames if f!=pg.main_frame][0]
+        got=await fr.evaluate("()=>document.body.dataset.theme")
+        check(f'L10 settings auto theme follows x ({want}), not the system ({scheme})', got==want, got)
+        if want=='dark':
+            await ev(pg,"()=>{document.documentElement.dataset.theme='light'}"); await pg.wait_for_timeout(300)
+            got=await fr.evaluate("()=>document.body.dataset.theme")
+            check('L12 settings auto theme switches when x switches to light while open', got=='light', got)
+        await b.close()
 
 async def main():
   async with async_playwright() as p:

@@ -1,0 +1,69 @@
+# x's new web ui: notes
+
+research for keeping twOpenOriginalImage working on x's redesigned web client (rolled out since november 2026) and the old one. reference project: [control panel for twitter](https://github.com/insin/control-panel-for-twitter) (cpft, mit, by jonny buchanan), read at commit [`099e7e3`](https://github.com/insin/control-panel-for-twitter/tree/099e7e368a6683b4dc80a687de77e7bca3a3bb85) (27 nov 2026, release v4.99.5). checked 28 nov 2026.
+
+links to `script.js` point at that commit.
+
+## names
+
+cpft calls the new client **xweb** and the old react native web client **rweb**. its commit messages start with `xweb:` / `rweb:`, so `git log --grep xweb` lists every change made for the new ui. the xweb code was merged into the v5 line in [`8de53b3`](https://github.com/insin/control-panel-for-twitter/commit/8de53b3) (9 nov) and first released as v4.99 (16 nov, "initial support for the rewrite of the x ui").
+
+## 1. telling old and new ui apart
+
+- **cpft:** [`script.js#L14728-L14770`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L14728). it watches the document until an entry script from `abs.twimg.com` shows up, then picks a code path once:
+  - new: `/x-web/x-web/entry-client*.js` (logged out it is `entry-client-logged-out-….js`)
+  - old: `/responsive-web/client-web(-legacy)?/main.*.js`
+  
+  it doesn't use feature flags or `data-testid` for this. it skips non-app pages (`/account/access`, `/i/oauth2/authorize`, tos / privacy). opening `/i/xweb` forces the new ui for the current tab only ([`script.js#L14723`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L14723), the release notes say the same).
+- **checked on x.com (logged out, 28 nov):** `<html lang dir data-app-language data-app-env="prod" data-app-version="…">`, no `#react-root`, entry script `abs.twimg.com/x-web/x-web/entry-client-logged-out-….js`.
+- **ours (0.1.41):** entry script first, then the old signals (no `#react-root` plus `<html data-app-version>`), decided once at start. x serves one client per page load, so deciding once is enough.
+
+## 2. selectors cpft uses on the new ui
+
+| what | selector | where |
+|---|---|---|
+| post | `article`; a quoted post is an `article` inside it; timeline posts sit in `[data-href]:has(> article)` | [`script.js#L13220`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L13220), [`script.js#L13352`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L13352) |
+| opened post (status page) | `[data-navigation-stop][tabindex="-1"]:has(> article)` | [`script.js#L10647`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L10647) |
+| quoted post frame | `[data-slot="embedded-tweet-frame"]` | [`script.js#L12418`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12418) |
+| photos | `a[href*="/photo/"]` + `img[src*="pbs.twimg.com/media/"]`; the photo sits in `[data-slot="xds-context-menu-trigger"]` (x's "copy photo link" menu) | [`script.js#L4197`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L4197), [`script.js#L12328`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12328) |
+| media carousel | `[class~="group/carousel"]` → `.overflow-x-auto` scroller; **every photo of a post is in the dom**, numbered `/photo/1…n` | [`script.js#L12973`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12973) |
+| action bar | `[data-engagement-action="reply|retweet|like|bookmark|share"]` | [`script.js#L12519`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12519) |
+| x's media viewer | `[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"][aria-label="<localised 'media viewer'>"]`, route `/user/status/id/(photo|video)/n` | [`script.js#L10650`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L10650), [`script.js#L10660`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L10660) |
+| react data | `__reactFiber$…` key on dom nodes, walk `.return` | [`script.js#L13608`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L13608) |
+
+## 3. how cpft keeps selectors robust
+
+- **no generated class names.** it uses roles, `data-*` hooks (`data-slot`, `data-engagement-action`, `data-testid` on rweb), hrefs and `:has()`. the only class names are stable tailwind utilities (`group/carousel`, `overflow-x-auto`). in v4.24.5 (6 oct) it stopped using hard-coded generated class names for theme colours: [`1d1326d`](https://github.com/insin/control-panel-for-twitter/commit/1d1326d).
+- **no icons as anchors where it can avoid them.** v4.22.5 fixed pinned-tweet detection after x changed an icon. on xweb, `[data-icon="icon-…"]` is used only for hiding ui.
+- **structure checks before acting.** the media grid only takes over a carousel when every item has a `/photo/n` link of the same post numbered `1…n` and there's no video. otherwise it backs off ([`script.js#L12992-L13010`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12992)).
+- **scoped, batched observers.** `observeElement()` wraps one named observer per job ([`script.js#L3897`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L3897)). it observes only the timeline items it owns and flushes them once per animation frame ([`script.js#L12973`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12973)). [`c0e49c0`](https://github.com/insin/control-panel-for-twitter/commit/c0e49c0) "removed a load of observers which are no longer needed".
+- **localised labels only with a table.** aria-labels such as "media viewer" come from a per-language string table, so they work in any locale.
+
+## 4. theme and font
+
+- **new ui:** the theme is `<html data-theme="dark|light">` plus `data-high-contrast="true"`. cpft observes these two attributes ([`script.js#L12017`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12017)). colours are css tokens on `:root[data-theme=…]`: `--x-bg-primary`, `--x-fg-primary`, `--x-fg-secondary`, `--x-border-normal`, `--x-border-divider`, `--x-fg-brand`, `--x-btn-brand`. the accent colour is `<html data-accent="purple500">` etc.
+- **no dim on the new ui.** x's stylesheet has no dim theme (0 matches for `dim`). cpft offers dim as its own theme ([`script.js#L12160`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12160)).
+- **old ui:** cpft reads the theme from the body background colour: white = default, `rgb(0,0,0)` / `rgb(5,5,5)` = lights out ([`script.js#L7708`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L7708)). ours did the same.
+- **font:** the new ui still uses `@font-face { font-family: TwitterChirp }`. the stack is `--x-font-sans: TwitterChirp, -apple-system, …`, with a `.font-chirp` class and `body { font-family: TwitterChirp, … }`. cpft swaps the font by overriding `--x-font-sans` ([`script.js#L12363`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12363)). on the old ui it edits the react native stylesheet rule instead ([`script.js#L5639`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L5639)).
+
+## 5. audit of twOpenOriginalImage (0.1.40) against this
+
+| area | before | risk on new ui | 0.1.41 |
+|---|---|---|---|
+| client detection | no `#react-root` + `<html data-app-version>` | high: if x drops either attribute, every new-ui path is off | entry script first (cpft's idea), old signals as fallback |
+| photo ↔ link pairing | link must be a direct child of an ancestor of the `<img>`; img = first `<img>` under the link's parent | medium: wrong pairing or duplicate photo 1 if the carousel puts links straight into the scroller or wraps them | pair through the closest box with exactly one photo link; an `<img>` inside its link works too |
+| theme | computed body background on every scan | low: correct today (`body{background:var(--x-bg-primary)}`, light by default), but forces a style read 10× a second | `<html data-theme>`, computed colour only as fallback |
+| post button colours | hard-coded old-twitter greys / blue | low: fine, but ignores x's accent colour | x tokens (`--x-fg-secondary`, `--x-fg-brand`, `--x-font-sans`) with the old values as fallback |
+| viewer bar (dark) | `#1b2836` (old dim blue) | cosmetic: x's new ui has no dim | new ui: `--x-bg-primary` / `--x-fg-primary` / `--x-border-normal`; old ui unchanged |
+| settings "auto" theme | system colour scheme | cosmetic: x's own setting can differ from the system's | follows x's theme on x, the system elsewhere |
+| full photo list | react fiber `mediaItems` / `tweet.media_entities2`, syndication fallback | low: the carousel has every photo in the dom anyway | unchanged |
+| post / quote / author / url | `article`, `[data-href]`, timestamp link, `div[dir=auto]` in profile links | low, same anchors cpft uses | unchanged |
+| action bar | `[role=group]` with `[data-engagement-action="reply"]` | low, cpft uses the same hook | unchanged |
+| observer | one `MutationObserver` on `body`, scans at most every 100 ms | ok | unchanged |
+| keyboard help (`/i/keyboard_shortcuts`) | old-ui dialog only | the key `v` hint isn't shown on the new ui | not done (see open points) |
+
+## open points
+
+- x's own media viewer (`[data-slot="xds-modal-surface"]`) can show a reply timeline. posts in it get the same handling as on the timeline. needs a check logged in.
+- the keyboard-shortcut help on the new ui hasn't been looked at.
+- logged-in markup (timelines, the media tab, the carousel) couldn't be fetched from the test machine. the fixture follows cpft's selectors and has to be checked in the real browser (checklist in the pr).
