@@ -31,7 +31,7 @@ click any photo in a post (or enable the icon button under *post button* in sett
 
 in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close.
 
-settings: userscript manager menu → **settings**. theme (dark / light / auto) is under *general*.
+settings: userscript manager menu → **settings**. theme (dark / light / auto, which follows x) is under *general*.
 
 <img src="docs/settings.png" alt="settings window" width="720">
 
@@ -40,6 +40,11 @@ settings: userscript manager menu → **settings**. theme (dark / light / auto) 
 open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the post url and your browser + userscript manager.
 
 ## changelog
+
+### 0.1.41
+- more reliable on x's new layout: it is recognised even when x changes page details, and photos in the new photo carousel are picked up correctly.
+- new layout: the post button and the dark viewer bar use x's colours, including your accent colour.
+- settings: the *auto* theme follows x's display setting instead of the system's.
 
 ### 0.1.40
 - fixed: opening a later photo of a post scrolled visibly through the other photos; the viewer now opens right on the clicked one.
@@ -109,6 +114,7 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 - **[furyu](https://github.com/furyutei)** — original author (2016–). donations: <https://memo.furyutei.com/about#send_donation>
 - **coxxs** — maintained 0.1.17–0.1.22
 - **13c37** — current maintainer (0.1.23+)
+- new-layout detection follows ideas from [control panel for twitter](https://github.com/insin/control-panel-for-twitter) by jonny buchanan (mit), see [docs/x-new-ui-notes.md](docs/x-new-ui-notes.md)
 
 ## license
 
