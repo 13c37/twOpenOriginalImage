@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.41
+// @version         0.1.42
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -127,11 +127,9 @@ if ( /^https:\/\/(twitter|x)\.com\/i\/cards/.test( w.location.href ) ) {
 var OPTIONS = {
     SHOW_IN_DETAIL_PAGE : true // true: 詳細ページで動作
 ,   SHOW_IN_TIMELINE : true // true: タイムラインで動作
-,   ENABLED_ON_TWEETDECK : true // true: TweetDeck 上で有効
 ,   DISPLAY_OVERLAY : true // true: 全ての画像を同一ページで開く際に(別タブで開かず)タイムライン上にオーバーレイする
 ,   OVERRIDE_CLICK_EVENT : true // true: ツイート中の画像クリックで原寸画像を開く
 ,   DISPLAY_ORIGINAL_BUTTONS : false // true: [原寸画像]ボタンを表示 (default off: click the photo instead)
-,   OVERRIDE_GALLERY_FOR_TWEETDECK : true // true: TweetDeck のギャラリー(画像サムネイルクリック時のポップアップ)を置換(OVERRIDE_CLICK_EVENT true 時のみ有効)
 ,   DOWNLOAD_HELPER_SCRIPT_IS_VALID : true // true: ダウンロードヘルパー機能有効
 ,   DOWNLOAD_ZIP_IS_VALID : true // true: ZIPダウンロード有効
 ,   SWAP_IMAGE_URL : false // true: タイムラインの画像を orig 画像と差し替え
@@ -168,7 +166,6 @@ var DEBUG = false,
     }, // end of make_is_url_function()
     
     is_twitter = make_is_url_function( /^https?:\/\/(?:mobile\.)?(twitter|x)\.com\// ),
-    is_tweetdeck = make_is_url_function( /^https?:\/\/tweetdeck\.(twitter|x)\.com\// ),
     is_media_url = make_is_url_function( /^https?:\/\/pbs\.twimg\.com\/media\// ),
     // [2026-11] x's redesigned web client: no div#react-root / data-testid / <time>, the <html> element carries data-app-version.
     // the entry script tells the two clients apart most reliably: abs.twimg.com/x-web/x-web/entry-client*.js (new)
@@ -191,20 +188,10 @@ var DEBUG = false,
             is_react_twitter = is_react_page() && is_twitter();
         return () => is_react_twitter;
     } )(),
-    is_react_tweetdeck = ( () => {
-        const
-            is_react_tweetdeck = is_react_page() && is_tweetdeck();
-        return () => is_react_tweetdeck;
-    } )(),
     is_legacy_twitter = ( () => {
         const
             is_legacy_twitter = ( ! is_react_page() ) && is_twitter();
         return () => is_legacy_twitter;
-    } )(),
-    is_legacy_tweetdeck = ( () => {
-        const
-            is_legacy_tweetdeck = ( ! is_react_page() ) && is_tweetdeck();
-        return () => is_legacy_tweetdeck;
     } )(),
     
     LANGUAGE = ( function () {
@@ -488,12 +475,6 @@ function is_night_mode() {
         }
     }
     else {
-        // TweetDeck 用判定
-        var html_elem = d.querySelector( 'html' );
-        if ( html_elem.classList.contains( 'night_mode' ) || html_elem.classList.contains( 'dark' ) ) {
-            return true;
-        }
-        
         // 旧 Twitter 用判定
         var nightmode_icon = d.querySelector( '#user-dropdown .js-nightmode-icon' );
         if ( ! nightmode_icon ) {
@@ -1211,7 +1192,7 @@ const
     fetch_status_json = ( () => {
         const
             //auth_bearer = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA', // Twitter(API 1.1)
-            auth_bearer = 'AAAAAAAAAAAAAAAAAAAAAF7aAAAAAAAASCiRjWvh7R5wxaKkFp7MM%2BhYBqM%3DbQ0JPmjU9F6ZoMhDfI4uTNAaQuTDm2uO9x3WFVr2xBZ2nhjdP0', // TweetDeck(legacy)
+            auth_bearer = 'AAAAAAAAAAAAAAAAAAAAAF7aAAAAAAAASCiRjWvh7R5wxaKkFp7MM%2BhYBqM%3DbQ0JPmjU9F6ZoMhDfI4uTNAaQuTDm2uO9x3WFVr2xBZ2nhjdP0', // public web app token
             
             chrome = ( ( typeof browser != 'undefined' ) && browser.runtime ) ? browser : window.chrome,
             
@@ -1574,7 +1555,7 @@ function save_blob( filename, blob ) {
         download_button.parentNode.removeChild( download_button );
     } // end of _save()
     
-    if ( ( typeof saveAs == 'function' ) && ( ! is_legacy_tweetdeck() ) ) {
+    if ( typeof saveAs == 'function' ) {
         try {
             //window.saveAs( blob, filename ); // Firefoxでは saveAs は window 下に存在しない
             saveAs( blob, filename );
@@ -1765,7 +1746,7 @@ function download_zip( tweet_info_json ) {
                     return;
                 }
                 
-                if ( typeof GM_xmlhttpRequest == 'function' ) { // [2021/11]メモ: ユーザースクリプトとして動作時、XMLHttpRequestではTweetDeckでダウンロードできなくなったため、is_firefox()の条件をはずす
+                if ( typeof GM_xmlhttpRequest == 'function' ) { // userscript: GM_xmlhttpRequest works around cors on every browser
                     GM_xmlhttpRequest( {
                         method : 'GET'
                     ,   url : img_url
@@ -1854,7 +1835,7 @@ function initialize_download_helper() {
     
     var img_url = w.location.href,
         img_referrer = d.referrer,
-        is_child = /^https?:\/\/(?:tweetdeck\.|mobile\.)?(twitter|x)\.com\//.test( img_referrer ),
+        is_child = /^https?:\/\/(?:mobile\.)?(twitter|x)\.com\//.test( img_referrer ),
         link = ( is_ie() ) ? null : create_download_link( img_url );
     
     if ( link && is_child ) {
@@ -2091,10 +2072,6 @@ function initialize( user_options ) {
         return;
     }
     
-    if ( is_tweetdeck() && ( ! OPTIONS.ENABLED_ON_TWEETDECK ) ) {
-        return;
-    }
-    
     if ( is_ie() || is_bookmarklet() ) {
         OPTIONS.DOWNLOAD_HELPER_SCRIPT_IS_VALID = false;
     }
@@ -2313,10 +2290,6 @@ function initialize( user_options ) {
                 
                 button_container_template.setAttribute( 'data-original-title', button_title );
                 
-                if ( is_legacy_tweetdeck() ) {
-                    button.title = button_title;
-                }
-                
                 button.className = 'btn';
                 if ( is_react_twitter() ) {
                     // X-style action: icon + optional label (empty label = icon only)
@@ -2455,7 +2428,7 @@ function initialize( user_options ) {
                 download_frame_style.height = '0';
                 download_frame_style.visibility = 'hidden';
                 
-                // TweetDeck で、ダウンロードを行うと下部に隙間ができる（縦スクロールバーが表示されてしまう）不具合への対策
+                // keep the hidden download frame out of the layout (no extra scroll bar)
                 download_frame_style.position = 'absolute';
                 download_frame_style.top = '0';
                 download_frame_style.left = '0';
@@ -3408,9 +3381,6 @@ function initialize( user_options ) {
                 saved_html_overflowX = html_style.overflowX,
                 saved_html_overflowY = html_style.overflowY,
                 saved_body_position = body_style.position,
-                saved_body_overflowX = body_style.overflowX,
-                saved_body_overflowY = body_style.overflowY,
-                saved_body_marginRight = body_style.marginRight,
                 
                 event_list = [],
                 image_overlay_container_mouse_click = object_extender( MouseClick ),
@@ -3486,14 +3456,7 @@ function initialize( user_options ) {
                 image_overlay_loading_style.display = 'none';
                 image_overlay_container_style.display = 'none';
                 
-                if ( is_legacy_tweetdeck() ) {
-                    body_style.marginRight = saved_body_marginRight;
-                    body_style.overflowX = saved_body_overflowX;
-                    body_style.overflowY = saved_body_overflowY;
-                    html_style.overflowX = saved_html_overflowX;
-                    html_style.overflowY = saved_html_overflowY;
-                }
-                else {
+                {
                     html_style.overflowX = saved_html_overflowX;
                     html_style.overflowY = saved_html_overflowY;
                 }
@@ -3987,17 +3950,8 @@ function initialize( user_options ) {
             event_list.push( { element : image_overlay_container, name : 'toggle-image-background-color', func : toggle_image_background_color } );
             add_events();
             
-            if ( is_legacy_tweetdeck() ) {
-                html_style.overflowX = 'hidden';
-                html_style.overflowY = 'hidden';
-                body_style.overflowX = 'hidden';
-                body_style.overflowY = 'hidden';
-                body_style.marginRight = 0;
-            }
-            else {
-                html_style.overflowX = 'hidden';
-                html_style.overflowY = 'hidden';
-            }
+            html_style.overflowX = 'hidden';
+            html_style.overflowY = 'hidden';
             image_overlay_header_style.display = 'block';
             image_overlay_loading_style.display = 'block';
             image_overlay_container_style.display = 'block';
@@ -4214,14 +4168,12 @@ function initialize( user_options ) {
                     if ( img.src ) {
                         img_url = get_img_url_orig( img.src );
                         
-                        if ( ! /tweetdeck/.test( img_url ) ) {
-                            if ( OPTIONS.SWAP_IMAGE_URL ) {
-                                ( async () => {
-                                    img.setAttribute( 'src', await find_valid_img_url( img_url ) );
-                                } )();
-                            }
-                            img_urls.push( img_url );
+                        if ( OPTIONS.SWAP_IMAGE_URL ) {
+                            ( async () => {
+                                img.setAttribute( 'src', await find_valid_img_url( img_url ) );
+                            } )();
                         }
+                        img_urls.push( img_url );
                     }
                     else if ( img.href ) {
                         img_url = normalize_img_url( img.getAttribute( 'data-original-url' ) || get_img_url_from_background( img ) || img.href );
@@ -4242,17 +4194,14 @@ function initialize( user_options ) {
             } // end of get_img_urls()
             
             
-            tweet_container = ( is_legacy_tweetdeck() ) ? search_ancestor( tweet, [ 'js-stream-item' ] ) : null;
-            if ( ! tweet_container ) {
-                tweet_container = tweet;
-            }
+            tweet_container = tweet;
             
             if ( is_react_page() ) {
                 // TODO: React 版 Twitter の Gallery 表示には未対応
                 //gallery = d.querySelector( '[aria-labelledby="modal-header"]' );
             }
             else {
-                gallery = ( is_legacy_tweetdeck() && tweet_container.classList.contains( 'js-stream-item' ) ) ? null : search_ancestor( tweet, [ 'Gallery', 'js-modal-panel' ] );
+                gallery = search_ancestor( tweet, [ 'Gallery', 'js-modal-panel' ] );
             }
             
             if ( gallery ) {
@@ -4267,22 +4216,7 @@ function initialize( user_options ) {
                 remove_old_button( old_button );
             }
             
-            var source_container = ( function () {
-                    if ( ( ! is_legacy_tweetdeck() ) || ( ! gallery ) ) {
-                        return tweet_container;
-                    }
-                    
-                    var data_key_item = gallery.querySelector( '.js-tweet-box[data-key]' );
-                    
-                    if ( ! data_key_item ) {
-                        return tweet_container;
-                    }
-                    
-                    var source_container = d.body.querySelector( 'article.js-stream-item[data-key="' + data_key_item.getAttribute( 'data-key' ) + '"]' );
-                        // TODO: TweetDeck の引用ツイートから直接ギャラリーを開いた場合は、source_container が取れない
-                    
-                    return ( source_container ) ? source_container : tweet_container;
-                } )(),
+            var source_container = tweet_container,
                 all_img_objects = get_img_objects( source_container ),
                 gallery_media = ( gallery ) ? gallery.querySelector( '.Gallery-media, .js-embeditem' ) : null,
                 img_objects = ( gallery_media ) ? gallery_media.querySelectorAll( 'img.media-image, img.media-img, a.med-origlink[href^="https://ton.twitter.com"]' ) : null,
@@ -4300,7 +4234,7 @@ function initialize( user_options ) {
                         // Opened post: use its action bar (reply / repost / like ...) like on the timeline
                         action_list = [ ... tweet_container.querySelectorAll( '[role="group"]' ) ].find( group => group.querySelector( '[data-testid="reply"]' ) ) || null;
                         if ( action_list ) {
-                            if ( OPTIONS.DISPLAY_ORIGINAL_BUTTONS && ( ! is_react_tweetdeck() ) ) {
+                            if ( OPTIONS.DISPLAY_ORIGINAL_BUTTONS ) {
                                 action_list.style.maxWidth = 'initial';
                             }
                         }
@@ -4315,12 +4249,7 @@ function initialize( user_options ) {
                         action_list = tweet_container.querySelector( '[role="group"]' );
                         if ( action_list ) {
                             if ( OPTIONS.DISPLAY_ORIGINAL_BUTTONS ) {
-                                if ( is_react_tweetdeck() ) {
-                                    action_list.style.flexWrap = 'wrap';
-                                }
-                                else {
-                                    action_list.style.maxWidth = 'initial';
-                                }
+                                action_list.style.maxWidth = 'initial';
                             }
                         }
                     }
@@ -4342,7 +4271,6 @@ function initialize( user_options ) {
             }
             
             if ( all_img_urls.length < img_urls.length ) {
-                // TODO: TweetDeck の引用ツイートから直接ギャラリーを開いたケースだと、TL上に元ツイートが無く、all_img_urls.length = 0 となってしまう
                 all_img_urls = img_urls.slice( 0 );
             }
             
@@ -4402,11 +4330,7 @@ function initialize( user_options ) {
             
             if ( is_react_page() ) {
                 button_container.setAttribute( 'data-image-number', img_objects.length );
-                if ( is_react_tweetdeck() ) {
-                }
-                else {
-                    button_container.style.cssFloat = 'right';
-                }
+                button_container.style.cssFloat = 'right';
                 button.title = button_container.getAttribute( 'data-original-title' );
             }
             
@@ -4721,24 +4645,7 @@ function initialize( user_options ) {
                 }
                 button_container.classList.remove( 'removed' );
                 
-                if ( is_legacy_tweetdeck() ) {
-                    if ( action_list.tagName == 'FOOTER' ) {
-                        if ( search_ancestor( img_objects[ 0 ], [ 'js-tweet', 'tweet' ] ) ) {
-                            button.style.marginTop = '0';
-                            button.style.marginBottom = '8px';
-                            action_list.insertBefore( button_container, action_list.firstChild );
-                        }
-                        else {
-                            button.style.marginTop = '8px';
-                            button.style.marginBottom = '0px';
-                            action_list.appendChild( button_container );
-                        }
-                    }
-                    else {
-                        action_list.appendChild( button_container );
-                    }
-                }
-                else {
+                {
                     var action_more = action_list.querySelector( '.ProfileTweet-action--more' );
                     
                     if ( action_more ) {
@@ -4748,10 +4655,7 @@ function initialize( user_options ) {
                     else {
                         action_list.appendChild( button_container );
                         
-                        if ( is_react_tweetdeck() && action_list.querySelector( '[role="separator"]' ) ) {
-                            button_container.style.marginTop = '4px';
-                        }
-                        else if ( is_react_twitter() ) {
+                        if ( is_react_twitter() ) {
                             var previous_element = button_container.previousSibling;
                             
                             if ( previous_element ) {
@@ -4770,7 +4674,7 @@ function initialize( user_options ) {
             add_event( button_container, 'reinsert', insert_button );
             
             if ( OPTIONS.OVERRIDE_CLICK_EVENT ) {
-                if ( gallery_media && ( ! is_legacy_tweetdeck() ) ) {
+                if ( gallery_media ) {
                     // TODO: ナビが覆いかぶさっている(z-index:1)ため、手前に出して画像クリックイベントの方を優先化しているが、もっとスマートな方法は無いか？
                     //gallery_media.style.zIndex = 10;
                     //gallery_media.style.pointerEvents = 'none';
@@ -4785,10 +4689,6 @@ function initialize( user_options ) {
                 }
                 
                 to_array( img_objects ).forEach( function ( img ) {
-                    if ( is_legacy_tweetdeck() && ( ! OPTIONS.OVERRIDE_GALLERY_FOR_TWEETDECK ) && ( ! gallery_media ) ) {
-                        return;
-                    }
-                    
                     if ( img.classList.contains( SCRIPT_NAME + '_touched' ) ) {
                         fire_event( img, 'remove-image-events' );
                     }
@@ -4908,7 +4808,7 @@ function initialize( user_options ) {
         }
         else if ( is_react_page() ) {
             const
-               article_selector = is_react_tweetdeck() ? 'div[data-testid="cellInnerDiv"] article[role="article"]' : 'div[data-testid="primaryColumn"] article[role="article"]';
+               article_selector = 'div[data-testid="primaryColumn"] article[role="article"]';
                
             tweet_list = to_array( node.querySelectorAll( article_selector ) ).filter( ( article ) => {
                 if ( ( ( article.getAttribute( 'data-testid' ) == 'tweet' ) || article.querySelector( 'div[data-testid="tweet"]' ) ) && article.querySelector( 'div[aria-label] > img' ) ) {
@@ -5011,21 +4911,7 @@ function initialize( user_options ) {
                 return false;
             }
             
-            if ( is_legacy_tweetdeck() ) {
-                var keyboard_shortcut_list = help_dialog.querySelector( 'dl.keyboard-shortcut-list' ),
-                    dd = d.createElement( 'dd' ),
-                    //span = d.createElement( 'span' );
-                    span = d.createElement( 'kbd' );
-                
-                span.className = 'text-like-keyboard-key';
-                span.appendChild( d.createTextNode( OPTIONS.HELP_KEYCHAR_DISPLAY_IMAGES.toUpperCase() ) );
-                dd.className = 'keyboard-shortcut-definition';
-                dd.appendChild( span );
-                dd.appendChild( d.createTextNode( ' ' + OPTIONS.HELP_KEYPRESS_DISPLAY_IMAGES ) );
-                
-                keyboard_shortcut_list.appendChild( dd );
-            }
-            else {
+            {
                 var modal_table_tbody = help_dialog.querySelector( 'table.modal-table tbody' ),
                     tr_template = modal_table_tbody.querySelectorAll( 'tr' )[0],
                     tr = tr_template.cloneNode( true ),
@@ -5111,23 +4997,6 @@ function initialize( user_options ) {
                         records.forEach( function ( record ) {
                             var target = record.target;
                                             
-                            if ( is_legacy_tweetdeck() ) {
-                                to_array( record.removedNodes ).forEach( function ( removedNode ) {
-                                    if ( removedNode.nodeType != 1 ) {
-                                        return;
-                                    }
-                                    if ( ! removedNode.classList.contains( 'removed' ) ) {
-                                        // TweetDeck でユーザーをポップアップ→USERS・MENTIONS等のタイムラインを表示したとき、一度挿入したボタンが削除されることがある→再挿入
-                                        fire_event( removedNode, 'reinsert' );
-                                    }
-                                    
-                                    if ( removedNode.classList.contains( 'js-media' ) ) {
-                                        // TweetDeck でメディア(サムネイル)だけが削除→挿入される場合がある
-                                    }
-                                } );
-                            }
-                            // ※ addedNodes よりも removedNodes を先に処理しないと、ボタンの存在チェック等で誤動作することがある
-                            
                             to_array( record.addedNodes ).forEach( function ( addedNode ) {
                                 if ( addedNode.nodeType != 1 ) {
                                     return;
@@ -5137,18 +5006,6 @@ function initialize( user_options ) {
                                 }
                                 if ( check_help_dialog( addedNode ) ) {
                                     return;
-                                }
-                                
-                                if ( is_legacy_tweetdeck() ) {
-                                    if ( addedNode.classList.contains( 'js-media' ) ) {
-                                        // TweetDeck でメディア(サムネイル)だけが削除→挿入される場合がある
-                                        var ancestor = search_ancestor( addedNode, [ 'js-stream-tweet', 'tweet', 'js-tweet' ] );
-                                        
-                                        if ( ancestor ) {
-                                            check_tweets( ancestor );
-                                        }
-                                        return;
-                                    }
                                 }
                             } );
                         } );
@@ -5238,12 +5095,6 @@ function initialize( user_options ) {
                 target_tweet = top_articles.find( ( article ) => get_button( article ) );
             }
             button = get_button( target_tweet );
-        }
-        else if ( is_react_tweetdeck() ) {
-            target_tweet = d.querySelector( 'article[role="article"][data-testid="tweet"][data-focusvisible-polyfill="true"]' );
-            if ( target_tweet ) {
-                button = get_button( target_tweet );
-            }
         }
         else if ( is_react_twitter() ) {
             // TODO: React 版 Twitter の Gallery 表示には未対応
@@ -5522,19 +5373,8 @@ function initialize( user_options ) {
                 button_selector + '{padding:2px 6px; font-weight:normal; min-height:16px; white-space:nowrap;}'
             ];
         
-        if ( is_react_tweetdeck() ) {
-            css_rule_lines.push( button_selector + '{margin: 8px 0 8px 0; padding: 0 8px; border: solid 1px #1da1f2; border-radius: 12px; font-size: 11px; color: #1da1f2; background-color: transparent; cursor: pointer;}' );
-            css_rule_lines.push( 'html.dark ' + button_selector + ', #open-modal ' + button_selector + '{background: transparent;}' );
-            css_rule_lines.push( 'html.dark ' + button_selector + ':hover, #open-modal ' + button_selector + ':hover{background: #183142;}' );
-        }
-        else if ( is_legacy_tweetdeck() ) {
-            css_rule_lines.push( button_selector + '{margin: 8px 0 8px 0; padding: 0 8px; border-radius: 12px; font-size: 11px;}' );
-            css_rule_lines.push( 'html.dark ' + button_selector + ', #open-modal ' + button_selector + '{background: transparent;}' );
-            css_rule_lines.push( 'html.dark ' + button_selector + ':hover, #open-modal ' + button_selector + ':hover{background: #183142;}' );
-        }
-        else {
+        {
             css_rule_lines.push( button_selector + '{font-size: 12px;}' );
-            // TODO: [夜間モード対応] TweetDeck の場合 html.dark で判別がつく一方、Twitter の場合 CSS ファイルそのものを入れ替えている→ CSSルールでの切替困難
             
             if ( is_react_twitter() ) {
                 // Match X's own action bar (font, colour, hover circle)
@@ -5677,7 +5517,7 @@ async function init_gm_menu() {
             Object.assign(messages, {
                 "ext_title": "Twitter 原寸びゅー",
                 "ext_short_name": "TVOI",
-                "ext_description": "Web版Twitter・TweetDeckで、原寸画像の表示と保存が簡単にできるようになります。",
+                "ext_description": "X(Twitter)で、原寸画像の表示と保存が簡単にできるようになります。",
                 "OPTIONS": "Twitter 原寸びゅー",
                 "SET": "設定",
                 "DEFAULT": "デフォルトに戻す",
@@ -5701,8 +5541,6 @@ async function init_gm_menu() {
                 "BUTTON_TEXT_HEADER": "画像を開くボタンの文字列",
                 "BUTTON_TEXT": "原寸画像",
                 "DOWNLOAD_HELPER_IS_VALID_HEADER": "画像ダウンロードヘルパー",
-                "ENABLED_ON_TWEETDECK": "TweetDeck での動作",
-                "OVERRIDE_GALLERY_FOR_TWEETDECK": "TweetDeck: ギャラリー機能（画像ポップアップ）を置換",
                 "DOWNLOAD_ORIGINAL_IMAGE": "原寸画像を保存",
                 "UNDER_SUSPENSION": "停止中",
                 "HIDE_DOWNLOAD_BUTTON_AUTOMATICALLY": "ダウンロードボタンを自動的に隠す(オーバーレイ時)",
@@ -5760,8 +5598,6 @@ async function init_gm_menu() {
                 "BUTTON_TEXT_HEADER": "Button Text",
                 "BUTTON_TEXT": "Original",
                 "DOWNLOAD_HELPER_IS_VALID_HEADER": "Helper to download images",
-                "ENABLED_ON_TWEETDECK": "On TweetDeck",
-                "OVERRIDE_GALLERY_FOR_TWEETDECK": "TweetDeck: Replace image gallery feature",
                 "DOWNLOAD_ORIGINAL_IMAGE": "Download original image",
                 "UNDER_SUSPENSION": "Under suspension",
                 "HIDE_DOWNLOAD_BUTTON_AUTOMATICALLY": "Hide download button automatically (on Overlay mode)",

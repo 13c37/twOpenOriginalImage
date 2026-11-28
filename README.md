@@ -41,6 +41,9 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.42
+- smaller script: removed leftover tweetdeck code.
+
 ### 0.1.41
 - more reliable on x's new layout: it is recognised even when x changes page details, and photos in the new photo carousel are picked up correctly.
 - new layout: the post button and the dark viewer bar use x's colours, including your accent colour.

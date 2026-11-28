@@ -1,6 +1,6 @@
-# twOpenOriginalImage: instructions for claude code
+# contributing to twOpenOriginalImage
 
-commit only as `13c37 <69517127+13c37@users.noreply.github.com>`, no co-author/claude attribution.
+commit only as `13c37 <69517127+13c37@users.noreply.github.com>`, without co-author or tool attribution lines.
 
 ## writing style: lowercase only
 
