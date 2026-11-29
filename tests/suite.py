@@ -264,6 +264,21 @@ async def new_client(p):
     check('M4 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
+    # ---- N: fallback for a page layout the script doesn't know ----
+    b,ctx,pg,st=await setup(p,'?nohooks=1',**new)
+    await pg.click(photo('/nasa/status/111/photo/3')); got=await shown(pg,20); s=await status(pg); nav=await ev(pg,'__nav')
+    check('N1 unknown layout: photo click still opens the viewer on that photo', got==ids('111',20) and s=='3 / 20' and nav==[], (len(got),s,nav))
+    await close_viewer(pg)
+    await pg.click(photo('/nasa/status/111/photo/2'),modifiers=['Control']); await pg.wait_for_timeout(500)
+    nav=await ev(pg,'__nav')
+    check('N3 unknown layout: ctrl+click is left to x', not await viewer_open(pg) and '/nasa/status/111/photo/2' in nav, nav)
+    check('N4 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?nohooks=1&nosyn=1',**new)
+    await pg.click(photo('/nasa/status/111/photo/3')); await pg.wait_for_timeout(1200)
+    check('N2 unknown layout, no photo list: the click goes to x as before', not await viewer_open(pg) and pg.url.endswith('/nasa/status/111/photo/3'), pg.url)
+    await b.close()
+
 async def main():
   async with async_playwright() as p:
     # ---- A: 20-photo post, dark ----

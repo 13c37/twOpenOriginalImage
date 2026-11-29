@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.43
+// @version         0.1.44
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -982,11 +982,19 @@ function get_photo_urls_from_syndication( tweet_element ) {
     if ( ( ! tweet_id ) || ( typeof GM_xmlhttpRequest != 'function' ) ) {
         return Promise.resolve( [] );
     }
+    return get_photo_urls_by_tweet_id( tweet_id );
+} // end of get_photo_urls_from_syndication()
+
+
+function get_photo_urls_by_tweet_id( tweet_id ) {
+    if ( ( ! tweet_id ) || ( typeof GM_xmlhttpRequest != 'function' ) ) {
+        return Promise.resolve( [] );
+    }
     if ( ! syndication_photo_urls_cache.has( tweet_id ) ) {
         syndication_photo_urls_cache.set( tweet_id, fetch_photo_urls_from_syndication( tweet_id ) );
     }
     return syndication_photo_urls_cache.get( tweet_id );
-} // end of get_photo_urls_from_syndication()
+} // end of get_photo_urls_by_tweet_id()
 
 
 function fetch_photo_urls_from_syndication( tweet_id ) {
@@ -4467,6 +4475,7 @@ function initialize( user_options ) {
                     function remove_image_events( event ) {
                         remove_event( img, 'remove-image-events', remove_image_events );
                         remove_event( click_target, 'click', open_target_image );
+                        click_target.removeAttribute( 'data-twooi-click' );
                         img.classList.remove( SCRIPT_NAME + '_touched' );
                     } // end of remove_image_events()
 
@@ -4474,6 +4483,7 @@ function initialize( user_options ) {
                     if ( ! has_some_classes( img, 'med-origlink' ) ) {
                         add_event( click_target, 'click', open_target_image );
                         add_event( img, 'remove-image-events', remove_image_events );
+                        click_target.setAttribute( 'data-twooi-click', '' ); // the photo-link fallback leaves these alone
                     }
 
                     if ( img.classList.contains( 'media-image' ) || ( is_react_page() && ( ! is_new_x_client() ) ) ) {
@@ -4498,6 +4508,10 @@ function initialize( user_options ) {
             
             return button_container;
         } // end of add_open_button()
+        
+        // the viewer, also for the photo-link fallback
+        add_open_button.show_overlay = show_overlay;
+        add_open_button.open_page = open_page;
         
         return add_open_button;
     } )(); // end of add_open_button()
@@ -4893,6 +4907,50 @@ function initialize( user_options ) {
     } // end of check_overlay_key_event()
     
     
+    function start_photo_link_fallback() {
+        // safety net: a click on ".../status/ID/photo/N" that the normal path didn't handle still opens the viewer,
+        // with the photo list from the public embed service. if that has nothing, the click goes to x as before.
+        d.addEventListener( 'click', function ( event ) {
+            if ( ( ! OPTIONS.OVERRIDE_CLICK_EVENT ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || ( event.shiftKey && event.altKey ) ) {
+                return;
+            }
+            const
+                target = event.target,
+                photo_link = ( target && target.closest ) ? target.closest( NEW_X_PHOTO_LINK_SELECTOR ) : null;
+            
+            if ( ( ! photo_link ) || target.closest( '[data-twooi-click], [id^="' + SCRIPT_NAME + '_"]' ) ) {
+                return;
+            }
+            const match = /\/([^\/]+)\/status\/(\d+)\/photo\/(\d+)/.exec( new URL( photo_link.href, location.href ).pathname );
+            
+            if ( ! match ) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            
+            const
+                tweet_url = new URL( '/' + match[ 1 ] + '/status/' + match[ 2 ], location.href ).href,
+                photo_index = parseInt( match[ 3 ], 10 ) - 1;
+            
+            get_photo_urls_by_tweet_id( match[ 2 ] ).then( ( img_urls ) => {
+                if ( img_urls.length <= 0 ) {
+                    location.assign( photo_link.href ); // nothing to show: let x open it
+                    return;
+                }
+                const start_img_url = img_urls[ Math.min( Math.max( photo_index, 0 ), img_urls.length - 1 ) ];
+                
+                if ( OPTIONS.DISPLAY_OVERLAY ) {
+                    add_open_button.show_overlay( img_urls, tweet_url, '', start_img_url, photo_link.closest( 'article' ) || d.createElement( 'div' ), img_urls );
+                }
+                else {
+                    add_open_button.open_page( [ start_img_url ], tweet_url, '' );
+                }
+            } );
+        }, true );
+    } // end of start_photo_link_fallback()
+    
+    
     function start_key_observer() {
         function is_valid( active_element ) {
             // no shortcuts while typing: any editable text, search box, text field or drop-down
@@ -5058,6 +5116,9 @@ function initialize( user_options ) {
         
         // キー入力の監視開始
         start_key_observer();
+        
+        // photo links the normal path didn't wire up (e.g. after x changed its page)
+        start_photo_link_fallback();
         
         // マウスの監視開始
         
