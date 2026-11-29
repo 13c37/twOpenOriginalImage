@@ -41,6 +41,9 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.45
+- fixed: on an opened post that was edited, the viewer had no post link and photos of a quoted post didn't open.
+
 ### 0.1.44
 - more robust: photos still open if x changes its page layout.
 

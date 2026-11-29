@@ -25,7 +25,8 @@ const body=(o,time)=>header(o.user,o.name,o.id,time)+text('post '+o.id)+media(o)
 // timeline post (also used for replies)
 const timelinePost=(o)=>`<div role="link" tabindex="0" data-navigation-stop="" data-href="/${o.user}/status/${o.id}"><a aria-hidden="true" href="/${o.user}/status/${o.id}"></a><article id="t${o.id}">${body(o,true)}${actions()}</article></div>`;
 // the opened post on a status page: no data-href wrapper, its own link is the timestamp below the text
-const focalPost=(o)=>`<ul><li><div tabindex="-1" data-navigation-stop=""><article id="t${o.id}">${body(o,false)}<div><a href="/${o.user}/status/${o.id}">22:33 · 24 Nov 2026</a></div>${actions()}</article></div></li></ul>`;
+// ?edited=1: an edited post, x links its timestamp to the edit history (.../status/ID/history)
+const focalPost=(o)=>`<ul><li><div tabindex="-1" data-navigation-stop=""><article id="t${o.id}">${body(o,false)}<div><a href="/${o.user}/status/${o.id}${Q.get('edited')?'/history':''}">22:33 · 24 Nov 2026</a></div>${actions()}</article></div></li></ul>`;
 
 const items=(id,n)=>Array.from({length:n},(_,i)=>({type:'photo',media_url_https:`https://pbs.twimg.com/media/${id}_${i+1}.jpg`}));
 const video=(id)=>({type:'video',media_url_https:`https://pbs.twimg.com/media/${id}_9.jpg`});

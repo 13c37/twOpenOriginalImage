@@ -203,6 +203,11 @@ async def new_client(p):
     check('J4 status page: post url when only the quote has photos', got==['888_1'] and info==['https://x.com/dave/status/777','Dave','dave'], (got,info))
     check('J5 status page: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
+    b,ctx,pg,st=await setup(p,'?edited=1',path='/dave/status/777',**new)
+    await pg.click(photo('/erin/status/888/photo/1')); got=await shown(pg,1); info=await viewer_post(pg)
+    check('J6 status page: post url of an edited post (timestamp links to /history)', got==['888_1'] and info==['https://x.com/dave/status/777','Dave','dave'], (got,info))
+    check('J7 status page: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
 
     # ---- L: carousel, detection, x's theme and accent colour ----
     b,ctx,pg,st=await setup(p,**new)
