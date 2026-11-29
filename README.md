@@ -41,6 +41,13 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.43
+- fixed: downloads and zips no longer save error pages as photos, and one failed photo no longer stops the whole zip.
+- fixed: the viewer could start on the wrong photo, keep a too small size after enlarging the window, or get mixed up when closed and reopened quickly.
+- fixed: pressing <kbd>v</kbd> in a search box or other text field opened the viewer; <kbd>ctrl</kbd> / <kbd>cmd</kbd> + key is left to the browser.
+- fixed: an image page that x answers with "not found" retries in another format.
+- lighter: no repeated network requests for posts with many photos, fewer page scans, about 400 lines of unused code removed.
+
 ### 0.1.42
 - smaller script: removed leftover tweetdeck code.
 

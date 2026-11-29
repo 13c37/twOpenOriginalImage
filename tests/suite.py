@@ -247,6 +247,23 @@ async def new_client(p):
             check('L12 settings auto theme switches when x switches to light while open', got=='light', got)
         await b.close()
 
+    # ---- M: shortcuts while typing, quick close and reopen ----
+    b,ctx,pg,st=await setup(p,**new)
+    await ev(pg,"()=>{const i=document.createElement('input');i.type='search';i.id='q';document.body.prepend(i);i.focus()}")
+    await pg.keyboard.press('v'); await pg.wait_for_timeout(600)
+    val=await ev(pg,"()=>document.getElementById('q').value")
+    check('M1 key v in a search box types a v, no viewer', not await viewer_open(pg) and val=='v', val)
+    await ev(pg,"()=>{document.getElementById('q').remove();document.querySelector('[data-href=\"/alice/status/333\"]').focus()}")
+    await pg.keyboard.press('Control+v'); await pg.wait_for_timeout(600)
+    check('M2 ctrl+v is left to the browser', not await viewer_open(pg))
+    await pg.click(photo('/nasa/status/111/photo/1')); await pg.wait_for_timeout(150); await close_viewer(pg)
+    await pg.click(photo('/spacex/status/222/photo/1')); got=await shown(pg,1); await pg.wait_for_timeout(3500)
+    s=await status(pg)
+    sz=await ev(pg,f"()=>[...document.querySelectorAll('{HD} .help-item')].map(e=>e.textContent).find(t=>t.startsWith('[s]'))")
+    check('M3 photos of a viewer closed early do not disturb the next one', got==['222_1'] and s=='1 / 1' and sz=='[s]size:fit-window', (got,s,sz))
+    check('M4 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
 async def main():
   async with async_playwright() as p:
     # ---- A: 20-photo post, dark ----

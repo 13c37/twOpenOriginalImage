@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.42
+// @version         0.1.43
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -188,11 +188,6 @@ var DEBUG = false,
             is_react_twitter = is_react_page() && is_twitter();
         return () => is_react_twitter;
     } )(),
-    is_legacy_twitter = ( () => {
-        const
-            is_legacy_twitter = ( ! is_react_page() ) && is_twitter();
-        return () => is_legacy_twitter;
-    } )(),
     
     LANGUAGE = ( function () {
         var lang = 'en';
@@ -295,17 +290,6 @@ function to_array( array_like_object ) {
 } // end of to_array()
 
 
-if ( typeof console.log.apply == 'undefined' ) {
-    // MS-Edge 拡張機能では console.log.apply 等が undefined
-    // → apply できるようにパッチをあてる
-    // ※参考：[javascript - console.log.apply not working in IE9 - Stack Overflow](https://stackoverflow.com/questions/5538972/console-log-apply-not-working-in-ie9)
-    
-    [ 'log', 'info', 'warn', 'error', 'assert', 'dir', 'clear', 'profile', 'profileEnd' ].forEach( function ( method ) {
-        console[ method ] = this.bind( console[ method ], console );
-    }, Function.prototype.call );
-    
-    console.log( 'note: console.log.apply is undefined => patched' );
-}
 
 
 function log_debug() {
@@ -325,11 +309,6 @@ function log_info() {
 } // end of log_info()
 
 
-function log_warn() {
-    var arg_list = [ '[' + SCRIPT_NAME + ']', '(' + ( new Date().toISOString() ) + ')' ];
-    
-    console.warn.apply( console, arg_list.concat( [ ... arguments ] ) );
-} // end of log_warn()
 
 
 function log_error() {
@@ -375,13 +354,6 @@ var is_firefox = ( function () {
 } )(); // end of is_firefox()
 
 
-var is_ie = ( function () {
-    var flag = ( !! ( w.navigator.userAgent.toLowerCase().match( /(?:msie|trident)/ ) ) );
-    
-    return function () {
-        return flag;
-    };
-} )(); // end of is_ie()
 
 
 var is_mac = ( function () {
@@ -393,62 +365,12 @@ var is_mac = ( function () {
 } )(); // end of is_mac()
 
 
-var is_edge = ( function () {
-    var flag = ( 0 <= w.navigator.userAgent.toLowerCase().indexOf( 'edge' ) );
-    
-    return function () {
-        return flag;
-    };
-} )(); // end of is_edge()
 
 
-var is_arraybuffer_bug = ( function () {
-    if ( ! is_edge() ) {
-        return function () {
-            return false;
-        };
-    }
-    
-    try {
-        // TODO: MS-Edge (Microsoft Edge 41.16299.15.0/Microsoft EdgeHTML 16.16299) の拡張機能で、ZIP ダウンロード不可。
-        
-        // MS-Edge の拡張機能内では、fetch() を使用したり、XMLHttpRequest で xhr.responseType を 'arraybuffer' にして、xhr.response を得ようとすると
-        // 「SCRIPT65535: 未定義のエラーです。」となってしまう(Microsoft Edge 41.16299.15.0/Microsoft EdgeHTML 16.16299)
-        // ※ 参考： [Fetch API in Extension SCRIPT65535 error - Microsoft Edge Development](https://developer.microsoft.com/en-us/microsoft-edge/platform/issues/14192157/)
-        // xhr.responseType = 'blob' なら通るので、Blob で受けてから ArrayBuffer に変換後に JSZip に渡したが、これも内部でエラー発生
-        fetch( 'https://pbs.twimg.com/profile_images/318199851/kaze2_mini.png' ).then( function ( response ) {
-            return response.arrayBuffer();
-        } );
-        
-        return function () {
-            return false;
-        };
-    }
-    catch ( error ) {
-        log_error( 'Some bugs in MS-Edge Extension' );
-        return function () {
-            return true;
-        };
-    }
-} )(); // end of is_arraybuffer_bug()
 
 
-var is_bookmarklet = ( function () {
-    var flag =  ( !! ( w[ SCRIPT_NAME + '_bookmarklet' ] ) );
-    
-    return function () {
-        return flag;
-    };
-} )(); // end of is_bookmarklet()
 
 
-var is_extension = ( function () {
-    var flag = ( typeof w.twOpenOriginalImage_chrome_init == 'function' );
-    
-    return function () {
-        return flag;
-    };
-} )(); // end of is_extension()
 
 var body_computed_style = getComputedStyle( d.body );
 
@@ -605,30 +527,8 @@ var escape_html = ( function () {
 } )(); // end of escape_html()
 
 
-const
-    parse_cookies = ( cookie_string ) => {
-        if ( ! cookie_string ) {
-            cookie_string = document.cookie;
-        }
-        const
-            cookie_map = cookie_string.split( ';' )
-            .map( ( part_string ) => part_string.split( '=' ) )
-            .reduce( ( cookie_map, [ name, value ] ) => {
-                cookie_map[ decodeURIComponent( name.trim() ) ] = decodeURIComponent( value.trim() );
-                return cookie_map;
-            }, Object.create( null ) );
-        return cookie_map;
-    },
-    
-    get_cookie = ( name ) => parse_cookies()[ name ];
 
 
-function get_scroll_top( doc ) {
-    if ( ! doc ) {
-        doc = d;
-    }
-    return ( doc.body.scrollTop || doc.documentElement.scrollTop );
-} // end of get_scroll_top()
 
 
 function get_element_position( element, win ) {
@@ -804,7 +704,7 @@ function get_img_extension( img_url, extension_list ) {
     
     extension_list = ( extension_list ) ? extension_list : [ 'png', 'jpg', 'gif', 'webp' ];
     
-    if ( img_url.match( new RegExp( '\.(' + extension_list.join('|') + ')' ) ) ) {
+    if ( img_url.match( new RegExp( '\\.(' + extension_list.join('|') + ')(?=$|[:?&#])' ) ) ) {
         extension = RegExp.$1;
     }
     return extension;
@@ -848,7 +748,11 @@ function get_img_url( img_url, kind, old_format ) {
             img_url += ':' + kind;
         }
         
-        img_url = img_url.replace( /\.([^.]+):\w*$/, '' ) + '?format=' + RegExp.$1 + '&name=' + kind;
+        const url_parts = /^(.*)\.([^.\/:?]+):\w*$/.exec( img_url );
+        if ( ! url_parts ) {
+            return orig_img_url; // no format known (e.g. ".../media/ID?name=small"): leave it alone
+        }
+        img_url = url_parts[ 1 ] + '?format=' + url_parts[ 2 ] + '&name=' + kind;
         //img_url = img_url.replace( /format=webp&name=orig$/, 'format=jpg&name=orig' ); // [2023-08-06] format=webpにはname=origが存在しないため、ひとまずformat=jpgに置換
     }
     
@@ -1066,17 +970,27 @@ function get_author_on_new_x_client( tweet ) {
 } // end of get_author_on_new_x_client()
 
 
+const syndication_photo_urls_cache = new Map(); // tweet id → Promise of photo urls: one request per post
+
+
 function get_photo_urls_from_syndication( tweet_element ) {
     // Fallback when the React data is not reachable (e.g. strict script isolation): public embed endpoint, no login needed.
+    const
+        tweet_link = get_tweet_link_on_react_twitter( tweet_element ),
+        tweet_id = tweet_link ? get_tweet_id_from_tweet_url( tweet_link.href ) : null; // no own link: don't guess from the page url
+
+    if ( ( ! tweet_id ) || ( typeof GM_xmlhttpRequest != 'function' ) ) {
+        return Promise.resolve( [] );
+    }
+    if ( ! syndication_photo_urls_cache.has( tweet_id ) ) {
+        syndication_photo_urls_cache.set( tweet_id, fetch_photo_urls_from_syndication( tweet_id ) );
+    }
+    return syndication_photo_urls_cache.get( tweet_id );
+} // end of get_photo_urls_from_syndication()
+
+
+function fetch_photo_urls_from_syndication( tweet_id ) {
     return new Promise( ( resolve ) => {
-        const
-            tweet_link = get_tweet_link_on_react_twitter( tweet_element ),
-            tweet_id = get_tweet_id_from_tweet_url( ( tweet_link && tweet_link.href ) || location.href );
-        
-        if ( ( ! tweet_id ) || ( typeof GM_xmlhttpRequest != 'function' ) ) {
-            resolve( [] );
-            return;
-        }
         const token = ( ( Number( tweet_id ) / 1e15 ) * Math.PI ).toString( 36 ).replace( /(0+|\.)/g, '' );
         
         GM_xmlhttpRequest( {
@@ -1096,7 +1010,7 @@ function get_photo_urls_from_syndication( tweet_element ) {
             ontimeout : () => resolve( [] ),
         } );
     } );
-} // end of get_photo_urls_from_syndication()
+} // end of fetch_photo_urls_from_syndication()
 
 
 function get_timestamp_ms_from_tweet_id( tweet_id ) {
@@ -1186,120 +1100,6 @@ function get_text_from_element( element ) {
 } // end of get_text_from_element()
 
 
-
-
-const
-    fetch_status_json = ( () => {
-        const
-            //auth_bearer = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA', // Twitter(API 1.1)
-            auth_bearer = 'AAAAAAAAAAAAAAAAAAAAAF7aAAAAAAAASCiRjWvh7R5wxaKkFp7MM%2BhYBqM%3DbQ0JPmjU9F6ZoMhDfI4uTNAaQuTDm2uO9x3WFVr2xBZ2nhjdP0', // public web app token
-            
-            chrome = ( ( typeof browser != 'undefined' ) && browser.runtime ) ? browser : window.chrome,
-            
-            async_wait = (wait_msec) => {
-                return new Promise((resolve) => {
-                    setTimeout(() => {
-                        resolve(wait_msec);
-                    }, wait_msec);
-                });
-            },
-            
-            wait_background_ready = (() => {
-                // [メモ] backgroundの処理を(async() => {…})(); に変更(2023/08/07)
-                // →受信準備ができていない場合にエラーになるため、準備できるまで待つ
-                const
-                    wait_msec = 10;
-                let
-                    is_ready = false;
-                
-                return async () => {
-                    for (;;) {
-                        try {
-                            const
-                                response = await chrome.runtime.sendMessage({
-                                    type : 'HEALTH_CHECK_REQUEST',
-                                });
-                            if (response?.is_ready) {
-                                log_debug('background is ready', response);
-                                is_ready = true;
-                                break;
-                            }
-                        }
-                        catch (error) {
-                            log_info('sendMessage() error', error);
-                        }
-                        log_debug(`background is not ready => retry after ${wait_msec} msec`);
-                        await async_wait(wait_msec);
-                    }
-                };
-            })(),
-            
-            content_fetch_json = async (url, options) => {
-                try {
-                    const
-                        response = await fetch(url, options);
-                    if (! response.ok) {
-                        throw new Error(`${response.status} ${response.statusText}`);
-                    }
-                    if (response.error) {
-                        throw new Error(response.error);
-                    }
-                    const
-                        response_object = await response.json();
-                    return response_object;
-                }
-                catch (error) {
-                    throw new Error(error);
-                }
-            },
-            
-            background_fetch_json = async (url, options) => {
-                await wait_background_ready();
-                const
-                    response = await chrome.runtime.sendMessage({
-                        type : 'FETCH_JSON_REQUEST',
-                        url,
-                        options,
-                    });
-                if (response.error) {
-                    throw new Error(response.error);
-                }
-                return response.response_object;
-            },
-            
-            fetch_json = is_extension() ? background_fetch_json : content_fetch_json;
-            
-        return async ( tweet_id ) => {
-            throw new Error("This api is disabled.")
-            let host = is_react_page() ? 'https://twitter.com/i/api' : 'https://api.twitter.com'
-            if (/(^|\.)x.com$/.test(document.location.hostname)) {
-                host = host.replace('twitter.com', 'x.com')
-            }
-            const
-                url = `${host}/1.1/statuses/show.json?include_my_retweet=true&include_entities=true&trim_user=false&include_ext_alt_text=true&include_card_uri=true&tweet_mode=extended&id=${encodeURIComponent( tweet_id )}`,
-                options = {
-                    method: 'GET',
-                    headers: {
-                        'authorization' : `Bearer ${auth_bearer}`,
-                        'x-csrf-token' : get_cookie( 'ct0' ),
-                        'x-twitter-active-user' : 'yes',
-                        'x-twitter-auth-type' : 'OAuth2Session',
-                        'x-twitter-client-language' : 'en',
-                    },
-                    mode: 'cors',
-                    credentials : 'include',
-                };
-            
-            try {
-                const
-                    response_object = await fetch_json( url, options );
-                return response_object;
-            }
-            catch ( error ) {
-                throw new Error( error );
-            }
-        };
-    } )();
 
 
 const
@@ -1553,6 +1353,7 @@ function save_blob( filename, blob ) {
         //     https://8122179.fls.doubleclick.net https://donate.twitter.com".
         
         download_button.parentNode.removeChild( download_button );
+        setTimeout( () => URL.revokeObjectURL( blob_url ), 60 * 1000 ); // free the file's memory once the download has started
     } // end of _save()
     
     if ( typeof saveAs == 'function' ) {
@@ -1659,12 +1460,6 @@ function download_zip( tweet_info_json ) {
             
             if ( fullname && username ) {
                 var media_list = ( result?.media_list || [] ).filter( ( media_info ) => ( media_info.type == 'photo' ) );
-                if ( ( result.quoted_tweet_id ) && ( typeof window?.extension_functions?.get_tweet_info == 'function' ) ) {
-                    const
-                        quoted_tweet_info = extension_functions.get_tweet_info( result.quoted_tweet_id );
-                    
-                    media_list = media_list.concat( ( quoted_tweet_info?.media_list || [] ).filter( ( media_info ) => ( media_info.type == 'photo' ) ) );
-                }
                 var media_text = ( media_list.length < 1 ) ? img_urls.join( '\n' ) : media_list.map( ( media_info ) => {
                         const
                             text_list = [ media_info.media_url_https ],
@@ -1694,18 +1489,17 @@ function download_zip( tweet_info_json ) {
                 
                 img_info_dict[ img_url ] = img_info;
                 
-                if ( Object.keys( img_info_dict ).length < img_urls.length ) {
+                if ( Object.keys( img_info_dict ).length < zip_img_urls.length ) {
                     return;
                 }
                 
-                img_urls.forEach( function ( img_url, index ) {
+                zip_img_urls.forEach( function ( img_url, index ) {
                     var img_info = img_info_dict[ img_url ],
                         img_extension = get_img_extension( img_info.filename ),
-                        //img_filename = img_info.filename;
                         img_filename = filename_prefix + '-img' + ( index + 1 ) + '.' + img_extension;
                     
-                    if ( ! img_extension ) {
-                        return;
+                    if ( ( ! img_extension ) || ( ! img_info.arrayBuffer ) ) {
+                        return; // failed download: leave it out instead of saving an empty or error file
                     }
                     zip.file( img_filename, img_info.arrayBuffer, {
                         date : zipdate
@@ -1741,17 +1535,20 @@ function download_zip( tweet_info_json ) {
             } // end of add_img_info()
             
             
-            img_urls.forEach( function ( img_url ) {
-                if ( ( ! is_media_url( img_url ) ) || ( img_url == get_img_filename( img_url ) ) ) {
-                    return;
-                }
-                
+            var zip_img_urls = img_urls.filter( ( img_url, index ) => is_media_url( img_url ) && ( img_url != get_img_filename( img_url ) ) && ( img_urls.indexOf( img_url ) == index ) );
+            
+            zip_img_urls.forEach( function ( img_url ) {
                 if ( typeof GM_xmlhttpRequest == 'function' ) { // userscript: GM_xmlhttpRequest works around cors on every browser
                     GM_xmlhttpRequest( {
                         method : 'GET'
                     ,   url : img_url
                     ,   responseType : 'arraybuffer'
                     ,   onload : function ( response ) {
+                            if ( ( response.status < 200 ) || ( 300 <= response.status ) ) {
+                                log_error( response.status, response.statusText, img_url );
+                                add_img_info( img_url );
+                                return;
+                            }
                             add_img_info( img_url, response.response );
                         }
                     ,   onerror : function ( response ) {
@@ -1771,6 +1568,7 @@ function download_zip( tweet_info_json ) {
                         }
                         if ( xhr.status != 200 ) {
                             log_error( xhr.status, xhr.statusText );
+                            add_img_info( img_url );
                             return;
                         }
                         add_img_info( img_url, xhr.response );
@@ -1785,41 +1583,7 @@ function download_zip( tweet_info_json ) {
             
         };
     
-    if ( typeof window?.extension_functions?.async_get_tweet_info == 'function' ) {
-        ( async () => {
-            const
-                result = await extension_functions.async_get_tweet_info( tweet_id );
-            
-            if ( result ) {
-                callback( result, false );
-            }
-            else {
-                log_warn( 'download_zip() extension_functions.async_get_tweet_info() failure' );
-                try {
-                    const
-                        result = await fetch_status_json( tweet_id );
-                    callback( result, false );
-                }
-                catch ( error ) {
-                    log_error( 'download_zip() fetch_status_json() error:', error );
-                    callback( error, true );
-                }
-            }
-        } )();
-    }
-    else {
-        ( async () => {
-            try {
-                const
-                    result = await fetch_status_json( tweet_id );
-                callback( result, false );
-            }
-            catch ( error ) {
-                log_error( 'download_zip() fetch_status_json() error:', error );
-                callback( error, true );
-            }
-        } )();
-    }
+    callback( {}, true ); // no api for post details: the .txt uses what the page shows
     return true;
 } // end of download_zip()
 
@@ -1834,41 +1598,7 @@ function initialize_download_helper() {
     }
     
     var img_url = w.location.href,
-        img_referrer = d.referrer,
-        is_child = /^https?:\/\/(?:mobile\.)?(twitter|x)\.com\//.test( img_referrer ),
-        link = ( is_ie() ) ? null : create_download_link( img_url );
-    
-    if ( link && is_child ) {
-        // TODO: 第三者のサイト上であっても、window.name にフォーマットにあった値を設定されてしまうと、指定通りに保存されてしまう
-        // →暫定的に、referrer 確認で対処
-        
-        if (
-            ( is_edge() && ( w.parent !== w ) ) ||
-            // TODO: MS-Edge ＋ Tampermonkey の場合、IFRAME 経由で呼び出すと、window.name の値が読めない
-            // → やむを得ず、IFRAME からの呼び出しであることのみチェック
-            (  w.name == SCRIPT_NAME + '_download_frame' )
-        ) {
-            // 本スクリプトによりダウンロード用 IFRAME 経由で開いた場合
-            d.documentElement.appendChild( link );
-            
-            link.click(); // ダウンロード開始
-            
-            link.parentNode.removeChild( link );
-            
-            return true;
-        }
-        
-        try {
-            var tweet_info_json = decodeURIComponent( w.name );
-            
-            if ( is_child && download_zip( tweet_info_json ) ) {
-                return true;
-            }
-        }
-        catch ( error ) {
-            //log_error( error );
-        }
-    }
+        img_referrer = d.referrer;
     
     if ( d.querySelector( 'form.search-404' ) ) {
         var current_extension = get_img_extension( img_url );
@@ -1885,7 +1615,7 @@ function initialize_download_helper() {
             if ( valid_img_url != img_url ) {
                 w.location.replace( valid_img_url );
             }
-        } );
+        } )();
         return;
     }
     
@@ -2072,11 +1802,7 @@ function initialize( user_options ) {
         return;
     }
     
-    if ( is_ie() || is_bookmarklet() ) {
-        OPTIONS.DOWNLOAD_HELPER_SCRIPT_IS_VALID = false;
-    }
-    
-    if ( ( typeof JSZip != 'function' ) || is_arraybuffer_bug() ) {
+    if ( typeof JSZip != 'function' ) {
         OPTIONS.DOWNLOAD_ZIP_IS_VALID = false;
     }
     
@@ -2419,24 +2145,6 @@ function initialize( user_options ) {
                 return download_link_container_template;
             } )(),
             
-            download_frame_template = ( function () {
-                var download_frame_template = d.createElement( 'iframe' ),
-                    download_frame_style = download_frame_template.style;
-                
-                download_frame_template.name = SCRIPT_NAME + '_download_frame';
-                download_frame_style.width = '0';
-                download_frame_style.height = '0';
-                download_frame_style.visibility = 'hidden';
-                
-                // keep the hidden download frame out of the layout (no extra scroll bar)
-                download_frame_style.position = 'absolute';
-                download_frame_style.top = '0';
-                download_frame_style.left = '0';
-                download_frame_style.pointerEvents = 'none';
-                
-                return download_frame_template;
-            } )(),
-            
             image_overlay = ( function () {
                 var //top_offset = 26,
                     image_overlay_image_container = ( function () {
@@ -2773,9 +2481,6 @@ function initialize( user_options ) {
                         
                         
                         function image_overlay_container_download_image_zip() {
-                            if ( is_arraybuffer_bug() ) {
-                                return;
-                            }
                             var tweet_url = image_overlay_close_link.href,
                                 //img_urls = to_array( image_overlay_container.querySelectorAll( '.image-link-container .download-link' ) ).map( function ( download_link ) {
                                 //    return download_link.href;
@@ -2784,7 +2489,7 @@ function initialize( user_options ) {
                                 tweet_info_json = JSON.stringify( {
                                     url : tweet_url
                                 ,   img_urls : img_urls
-                                ,   title : image_overlay_close_link.title
+                                ,   title : image_overlay_close_link.getAttribute( 'data-title' ) || ''
                                 ,   fullname : image_overlay_close_link.getAttribute( 'data-fullname' )
                                 ,   username : image_overlay_close_link.getAttribute( 'data-username' )
                                 ,   timestamp_ms : image_overlay_close_link.getAttribute( 'data-timestamp-ms' )
@@ -3118,7 +2823,12 @@ function initialize( user_options ) {
                 load_order = [],
                 active_loads = 0,
                 first_load_done = false,
+                is_current = options.is_current || ( () => true ),
                 pump_loads = function () {
+                    if ( ! is_current() ) {
+                        load_order.length = 0; // viewer closed or reopened: start no more downloads for this one
+                        return;
+                    }
                     while ( first_load_done && ( active_loads < MAX_PARALLEL_LOADS ) && ( 0 < load_order.length ) ) {
                         loaders[ load_order.shift() ]();
                     }
@@ -3143,12 +2853,7 @@ function initialize( user_options ) {
                     
                     download_link.href = img_url;
                     
-                    if ( is_bookmarklet() ) {
-                        mouse_click.start( function ( event ) {
-                            event.stopPropagation();
-                        } );
-                    }
-                    else {
+                    {
                         mouse_click.start( function ( event ) {
                             event.stopPropagation();
                             event.preventDefault();
@@ -3159,7 +2864,12 @@ function initialize( user_options ) {
                                     url : download_link.href,
                                     responseType : 'blob',
                                     onload : function ( response ) {
-                                        save_blob( img_filename, response.response )
+                                        if ( ( response.status < 200 ) || ( 300 <= response.status ) ) {
+                                            log_error( 'Download failure:', download_link.href, img_filename, response.status, response.statusText );
+                                            alert( 'Download failure:\n' + download_link.href );
+                                            return;
+                                        }
+                                        save_blob( img_filename, response.response );
                                     },
                                     onerror : function ( response ) {
                                         log_error( 'Download failure:', download_link.href, img_filename, response.status, response.statusText );
@@ -3474,6 +3184,7 @@ function initialize( user_options ) {
             
             image_overlay_close_link.href = tweet_url;
             image_overlay_close_link.title = OPTIONS.CLOSE_TEXT + ( title ? ' \u2014 ' + title : '' );
+            image_overlay_close_link.setAttribute( 'data-title', title || '' ); // the post text alone, for the zip
             image_overlay_close_link.setAttribute( 'data-fullname', fullname );
             image_overlay_close_link.setAttribute( 'data-username', username );
             image_overlay_close_link.setAttribute( 'data-timestamp-ms', timestamp_ms );
@@ -3492,18 +3203,23 @@ function initialize( user_options ) {
                 };
             set_loading_text( 0, img_urls.length );
             
+            // each opening is its own session: photos of an earlier, closed one must not touch this viewer
+            var session_id = show_overlay.session_id = ( show_overlay.session_id || 0 ) + 1,
+                is_current_session = () => ( session_id === show_overlay.session_id ) && ( image_overlay_container.style.display != 'none' );
+            
             add_images_to_page( img_urls, tweet_url, image_overlay_image_container, {
                 start_img_url : start_img_url
-            ,   on_progress : set_loading_text
+            ,   is_current : is_current_session
+            ,   on_progress : ( loaded, total ) => { if ( is_current_session() ) { set_loading_text( loaded, total ); } }
             ,   callback : function () {
-                    if ( image_overlay_container.style.display == 'none' ) {
+                    if ( ! is_current_session() ) {
                         return;
                     }
                     image_overlay_loading_style.display = 'none';
                     fire_event( image_overlay_container, 'image-init' );
                 }
             ,   on_late_load : function () {
-                    if ( image_overlay_container.style.display == 'none' ) {
+                    if ( ! is_current_session() ) {
                         return;
                     }
                     clearTimeout( late_fit_timer );
@@ -3707,6 +3423,10 @@ function initialize( user_options ) {
                     }
                     
                     image_list.forEach( function ( img ) {
+                        // start from scratch: limits from a smaller window must not stick
+                        img.style.maxWidth = 'none';
+                        img.style.maxHeight = 'none';
+                        
                         if ( ( img.naturalWidth <= maxWidth ) && ( img.naturalHeight <= maxHeight ) ) {
                             return;
                         }
@@ -3724,6 +3444,9 @@ function initialize( user_options ) {
                 
                 remove_event( w, 'resize' );
                 add_event( w, 'resize', function ( event ) {
+                    if ( image_overlay_container.style.display == 'none' ) {
+                        return; // viewer closed: nothing to fit
+                    }
                     switch ( image_size ) {
                         case 'fit-height' :
                             setTimeout( function () {
@@ -4110,7 +3833,8 @@ function initialize( user_options ) {
                     // the photo next to each photo link (alt texts and labels are not reliable: real descriptions / localized)
                     img_objects = to_array( container.querySelectorAll( NEW_X_PHOTO_LINK_SELECTOR ) ).map( get_img_of_photo_link_on_new_x_client ).filter( ( img_object ) => {
                         return img_object && ( OPTIONS.SHOW_IMAGES_OF_QUOTE_TWEET || ( img_object.closest( 'article' ) === container ) );
-                    } ).sort( ( img_object1, img_object2 ) => get_img_number( img_object1 ) - get_img_number( img_object2 ) );
+                    } );
+                    img_objects = img_objects.map( ( img_object ) => [ get_img_number( img_object ), img_object ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ).map( ( entry ) => entry[ 1 ] );
                 }
                 else if ( is_react_page() ) {
                     img_objects = to_array( container.querySelectorAll( 'div[aria-label] > img[src*="//pbs.twimg.com/media/"]' ) ).filter( ( img_object ) => {
@@ -4122,18 +3846,8 @@ function initialize( user_options ) {
                             //return ( ! search_ancestor_by_attribute( img_object, 'role', 'blockquote' ) );
                             return ( ! img_object.closest( 'div[role="link"], [role="blockquote"]' ) );
                         }
-                    } ).sort( ( img_object1, img_object2 ) => {
-                        var num1 = get_img_number( img_object1 ),
-                            num2 = get_img_number( img_object2 );
-                        
-                        if ( num1 < num2 ) {
-                            return -1;
-                        }
-                        else if ( num2 < num1 ) {
-                            return 1;
-                        }
-                        return 0;
                     } );
+                    img_objects = img_objects.map( ( img_object ) => [ get_img_number( img_object ), img_object ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ).map( ( entry ) => entry[ 1 ] );
                 }
                 else {
                     img_objects = to_array( container.querySelectorAll( '.AdaptiveMedia-photoContainer img, a.js-media-image-link img.media-img, div.js-media > div:not(.is-video) a.js-media-image-link[rel="mediaPreview"], .QuoteTweet .js-quote-photo > img' ) ).filter( ( img_object ) => {
@@ -4263,6 +3977,15 @@ function initialize( user_options ) {
                 return null;
             }
             
+            if ( is_react_page() && old_button ) {
+                // checked on every page scan: return before any url, react or network work when nothing changed
+                if ( old_button.getAttribute( 'data-image-number' ) == img_objects.length ) {
+                    return null;
+                }
+                remove_old_button( old_button );
+                old_button = null;
+            }
+            
             img_urls = get_img_urls( img_objects );
             all_img_urls = get_img_urls( all_img_objects );
             
@@ -4316,15 +4039,6 @@ function initialize( user_options ) {
                 }
             }
 
-            if ( is_react_page() && old_button ) {
-                if ( old_button.getAttribute( 'data-image-number' ) == img_objects.length ) {
-                    log_debug( 'found old button and same image number', old_button );
-                    return null;
-                }
-                log_debug( '*** found old button and different image number', old_button.getAttribute( 'data-image-number' ), '=>', img_objects.length );
-                remove_old_button( old_button );
-            }
-            
             var button_container = button_container_template.cloneNode( true ),
                 button = button_container.querySelector( 'button' );
             
@@ -4354,6 +4068,11 @@ function initialize( user_options ) {
                     focused_img_url = button.getAttribute( 'data-target-img-url' ),
                     target_img_urls = img_urls.slice( 0 ),
                     target_all_img_urls = all_img_urls.slice( 0 );
+                
+                if ( focused_img_url ) {
+                    // the clicked thumbnail and the post data can name the same photo differently (format=webp vs .jpg): match by media id
+                    focused_img_url = img_urls.find( ( img_url ) => get_media_id( img_url ) == get_media_id( focused_img_url ) ) || focused_img_url;
+                }
                 
                 button_loading_container_style.display = 'block';
                 
@@ -4507,7 +4226,12 @@ function initialize( user_options ) {
                                         url : img_url,
                                         responseType : 'blob',
                                         onload : function ( response ) {
-                                            save_blob( img_filename, response.response );
+                                            if ( ( 200 <= response.status ) && ( response.status < 300 ) ) {
+                                                save_blob( img_filename, response.response );
+                                            }
+                                            else {
+                                                log_error( 'Download failure:', img_url, img_filename, response.status, response.statusText );
+                                            }
                                             resolve();
                                         },
                                         onerror : function ( response ) {
@@ -4591,7 +4315,7 @@ function initialize( user_options ) {
                         
                         button_loading_container_style.display = 'none';
                         
-                        if ( OPTIONS.DISPLAY_OVERLAY || ( is_firefox() && is_extension() ) ) {
+                        if ( OPTIONS.DISPLAY_OVERLAY ) {
                             // TODO: Firefox 68.0.1 では about:blank の document が「DOMException: "Permission denied to access property "document" on cross-origin object"」となってアクセス不可のため、常にオーバーレイ表示
                             show_overlay( target_img_urls, tweet_url, title, focused_img_url, tweet, target_all_img_urls );
                         }
@@ -4619,11 +4343,7 @@ function initialize( user_options ) {
                     var window_name = '_blank';
                     
                     // TODO: 順に開くと最後の画像タブがアクティブになってしまう
-                    if ( typeof extension_functions != 'undefined' ) {
-                        // 拡張機能の場合には chrome.tabs により制御
-                        extension_functions.open_multi_tabs( target_img_urls, ctrl_key_pushed );
-                    }
-                    else {
+                    {
                         // 逆順にして、最初の画像がアクティブになるようにする
                         target_img_urls.reverse();
                         target_img_urls.forEach( function ( img_url, index ) {
@@ -4788,9 +4508,7 @@ function initialize( user_options ) {
             return false;
         }
         
-        var tweet_list = [],
-            tweet,
-            ancestor;
+        var tweet_list = [];
         
         if ( is_new_x_client() ) {
             // top-level posts only (a quoted post is handled with the post that quotes it)
@@ -4806,7 +4524,7 @@ function initialize( user_options ) {
 
             log_debug( '*** added button number: ', tweet_list.length );
         }
-        else if ( is_react_page() ) {
+        else {
             const
                article_selector = 'div[data-testid="primaryColumn"] article[role="article"]';
                
@@ -4822,29 +4540,6 @@ function initialize( user_options ) {
             
             log_debug( '*** added button number: ', tweet_list.length );
         }
-        else {
-            tweet_list = to_array( node.querySelectorAll( 'div.js-stream-tweet, div.tweet, div.js-tweet' ) );
-            
-            if ( node.tagName == 'DIV' ) {
-                if ( has_some_classes( node, [ 'js-stream-tweet', 'tweet', 'js-tweet' ] ) ) {
-                    tweet_list.push( node );
-                }
-                else if ( ! has_some_classes( node, [ SCRIPT_NAME + 'Button' ] ) ) {
-                    ancestor = has_some_classes( node, [ 'js-media-preview-container' ] ) && search_ancestor( node, [ 'js-modal-panel' ] );
-                    
-                    if ( ancestor ) {
-                        tweet = ancestor.querySelector( 'div.js-stream-tweet, div.tweet, div.js-tweet' );
-                        
-                        if ( tweet ) {
-                            tweet_list.push( tweet );
-                        }
-                    }
-                }
-            }
-            tweet_list.forEach( function ( tweet ) {
-                add_open_button( tweet );
-            } );
-        }
         
         log_debug(`tweet_list.length=${tweet_list.length}`);
         if ( tweet_list.length <= 0 ) {
@@ -4859,8 +4554,8 @@ function initialize( user_options ) {
             return false;
         }
         
-        if ( is_react_page() ) {
-            if ( ! /^\/i\/keyboard_shortcuts/.test( new URL( location.href ).pathname ) ) {
+        {
+            if ( ! /^\/i\/keyboard_shortcuts/.test( location.pathname ) ) {
                 return false;
             }
             
@@ -4887,7 +4582,11 @@ function initialize( user_options ) {
             var shortcut_container = shorcut_list[ shorcut_list.length - 1 ].cloneNode( true ),
                 shortcut_header = shortcut_container.firstChild,
                 shortcut_content_container = shortcut_container.lastChild,
-                shortcut_content = shortcut_content_container.firstChild;
+                shortcut_content = shortcut_content_container && shortcut_content_container.firstChild;
+            
+            if ( ( ! shortcut_header ) || ( ! shortcut_content ) ) {
+                return false; // x changed the dialog's markup
+            }
             
             shortcut_container.classList.add( SCRIPT_NAME + '_key_help' );
             shortcut_container.setAttribute( 'aria-label', OPTIONS.HELP_KEYPRESS_DISPLAY_IMAGES + ': ' + OPTIONS.HELP_KEYCHAR_DISPLAY_IMAGES.toUpperCase() );
@@ -4903,31 +4602,6 @@ function initialize( user_options ) {
             shortcut_content.appendChild( d.createTextNode( OPTIONS.HELP_KEYCHAR_DISPLAY_IMAGES.toUpperCase() ) );
             
             shortcut_parent.appendChild( shortcut_container );
-        }
-        else {
-            var help_dialog = ( ( node.getAttribute( 'id' ) == 'keyboard-shortcut-dialog' ) || ( node.classList.contains( 'keyboard-shortcut-list-modal' ) ) ) ? node : node.querySelector( '.keyboard-shortcut-dialog, .keyboard-shortcut-list-modal' );
-            
-            if ( ( ! help_dialog ) || ( help_dialog.querySelector( '.' + SCRIPT_NAME + '_key_help' ) ) ) {
-                return false;
-            }
-            
-            {
-                var modal_table_tbody = help_dialog.querySelector( 'table.modal-table tbody' ),
-                    tr_template = modal_table_tbody.querySelectorAll( 'tr' )[0],
-                    tr = tr_template.cloneNode( true ),
-                    shortcut_key = tr.querySelector( '.shortcut .sc-key' ),
-                    shortcut_label = tr.querySelector( '.shortcut-label' );
-                
-                tr.classList.add( SCRIPT_NAME + '_key_help' );
-                
-                clear_node( shortcut_key );
-                clear_node( shortcut_label );
-                
-                shortcut_key.appendChild( d.createTextNode( OPTIONS.HELP_KEYCHAR_DISPLAY_IMAGES ) );
-                shortcut_label.appendChild( d.createTextNode( OPTIONS.HELP_KEYPRESS_DISPLAY_IMAGES ) );
-                
-                modal_table_tbody.appendChild( tr );
-            }
         }
         
         return true;
@@ -4974,46 +4648,16 @@ function initialize( user_options ) {
                 setTimeout( run_react_check, Math.max( 0, REACT_CHECK_MIN_INTERVAL - ( performance.now() - react_check_last ) ) );
             };
         
-        var observer = new MutationObserver( function ( records ) {
-                if ( is_react_page() ) {
-                    schedule_react_check();
+        var is_own_node = ( node ) => {
+                const element = ( node && ( node.nodeType == 1 ) ) ? node : ( node && node.parentElement );
+                return !! ( element && element.closest( '[id^="' + SCRIPT_NAME + '_"], .' + SCRIPT_NAME + 'Button' ) );
+            },
+            observer = new MutationObserver( function ( records ) {
+                // changes inside the script's own viewer / buttons need no page scan
+                if ( records.every( ( record ) => is_own_node( record.target ) ) ) {
                     return;
                 }
-                
-                if ( ! is_valid_url() ) { // ※ History API によりページ遷移無しで移動する場合もあるので毎回チェック
-                    return;
-                }
-                
-                update_display_mode();
-                
-                stop_observe();
-                
-                try {
-                    if ( is_react_page() ) {
-                        check_tweets( d.body );
-                        check_help_dialog( d.body );
-                    }
-                    else {
-                        records.forEach( function ( record ) {
-                            var target = record.target;
-                                            
-                            to_array( record.addedNodes ).forEach( function ( addedNode ) {
-                                if ( addedNode.nodeType != 1 ) {
-                                    return;
-                                }
-                                if ( check_tweets( addedNode ) ) {
-                                    return;
-                                }
-                                if ( check_help_dialog( addedNode ) ) {
-                                    return;
-                                }
-                            } );
-                        } );
-                    }
-                }
-                finally {
-                    start_observe();
-                }
+                schedule_react_check();
             } ),
             
             start_observe = () => observer.observe( d.body, { childList : true, subtree : true } ),
@@ -5251,11 +4895,8 @@ function initialize( user_options ) {
     
     function start_key_observer() {
         function is_valid( active_element ) {
-            if ( 
-                ( ( ( active_element.classList.contains( 'tweet-box' ) ) || ( active_element.getAttribute( 'role' ) == 'textbox' ) || ( active_element.getAttribute( 'name' ) == 'tweet' ) ) && ( active_element.getAttribute( 'contenteditable' ) == 'true' ) ) ||
-                ( active_element.tagName == 'TEXTAREA' ) ||
-                ( ( active_element.tagName == 'INPUT' ) && ( 0 <= [ 'TEXT', 'PASSWORD' ].indexOf( active_element.getAttribute( 'type' ).toUpperCase() ) ) )
-            ) {
+            // no shortcuts while typing: any editable text, search box, text field or drop-down
+            if ( ( ! active_element ) || active_element.isContentEditable || active_element.matches( 'textarea, select, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"], [type="color"], [type="file"], [type="image"])' ) ) {
                 return false;
             }
             return true;
@@ -5296,8 +4937,8 @@ function initialize( user_options ) {
         add_event( d.body, 'keydown', function ( event ) {
             var active_element = d.activeElement;
             
-            if ( ! is_valid( active_element ) ) {
-                return;
+            if ( ( ! is_valid( active_element ) ) || event.ctrlKey || event.metaKey || event.altKey ) {
+                return; // ctrl / cmd / alt + key belongs to the browser and x (e.g. ctrl+v paste)
             }
             
             var key_code = event.keyCode;
@@ -5320,32 +4961,6 @@ function initialize( user_options ) {
     } // end of start_key_observer()
     
     
-    function start_mouse_observer() {
-        function check_obstacling_node( node ) {
-            if ( ( ! node ) || ( node.nodeType != 1 ) ) {
-                return;
-            }
-            if ( node.classList.contains( 'GalleryNav' ) || node.classList.contains( 'media-overlay' ) ) {
-                // ギャラリー表示等の際にナビが画像にかぶさっており、コンテキストメニューから画像を保存できない場合がある
-                // → コンテキストメニューを表示する際に少しの時間だけナビを隠すことで対応
-                //    ※ Google Chrome 48.0.2564.97 m と Opera 34.0.2036.50 は OK、Firefox 44.0 はNG
-                //       Firefox ではおそらく、スクリプトがイベントを処理するよりも、コンテキストメニューが開く方が早い
-                var original_style_display = node.style.display;
-                
-                node.style.display = 'none';
-                setTimeout( function () {
-                    node.style.display = original_style_display;
-                }, 100 );
-            }
-            
-        } // end of check_obstacling_node()
-        
-        
-        add_event( d, 'contextmenu', function ( event ) {
-            check_obstacling_node( event.target );
-        } );
-    
-    } // end of start_mouse_observer()
     
     
     function insert_css( css_rule_text ) {
@@ -5445,7 +5060,6 @@ function initialize( user_options ) {
         start_key_observer();
         
         // マウスの監視開始
-        start_mouse_observer();
         
     } // end of main()
     
@@ -5962,8 +5576,13 @@ async function init_gm_menu() {
                 
                 // Live "unsaved" status while typing
                 frame_doc.querySelector( `#${config_id}_wrapper` ).addEventListener( 'input', () => update_save_status(), false );
+                // one system-theme listener at a time (each open builds a new window)
+                if ( init_gm_menu.dark_listener ) {
+                    init_gm_menu.dark_listener.query.removeEventListener( 'change', init_gm_menu.dark_listener.func );
+                }
                 if ( dark_query.addEventListener ) {
                     dark_query.addEventListener( 'change', apply_ui );
+                    init_gm_menu.dark_listener = { query : dark_query, func : apply_ui };
                 }
                 // auto theme: follow x when its theme changes while the window is open (one observer, two attributes)
                 if ( init_gm_menu.theme_observer ) {
@@ -6068,6 +5687,15 @@ async function init_gm_menu() {
             },
             
             close : function () {
+                // stop following theme changes once the window is gone
+                if ( init_gm_menu.theme_observer ) {
+                    init_gm_menu.theme_observer.disconnect();
+                    init_gm_menu.theme_observer = null;
+                }
+                if ( init_gm_menu.dark_listener ) {
+                    init_gm_menu.dark_listener.query.removeEventListener( 'change', init_gm_menu.dark_listener.func );
+                    init_gm_menu.dark_listener = null;
+                }
                 var current_value_map = get_config_value_map();
                 if ( 0 < get_diff_values( open_value_map, current_value_map ).filter( diff => ! /^UI_/.test( diff.field_id ) ).length ) {
                     window.location.reload();
@@ -6526,13 +6154,7 @@ async function init_gm_menu() {
     return user_options;
 } // end of init_gm_menu()
 
-if ( is_extension() ) {
-    // Google Chorme 拡張機能から実行した場合、ユーザーオプションを読み込む
-    w.twOpenOriginalImage_chrome_init( function ( user_options ) {
-        initialize( user_options );
-    } );
-}
-else if ( typeof GM_config != 'undefined' ) {
+if ( typeof GM_config != 'undefined' ) {
     init_gm_menu().then( user_options => initialize( user_options ) );
 }
 else {
