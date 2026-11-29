@@ -2,7 +2,7 @@ name: tests
 
 on:
   push:
-    paths: ['twOpenOriginalImage.user.js', 'tests/**', '.github/workflows/tests.yml']
+    paths: ['twOpenOriginalImage.user.js', 'tests/**', '.github/workflows/**']
   pull_request:
   workflow_dispatch:
 
@@ -21,3 +21,16 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: node --check twOpenOriginalImage.user.js
       - run: python tests/suite.py
+
+  actionlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # go and shellcheck are preinstalled on ubuntu runners; without shellcheck
+      # actionlint silently skips run: scripts, so fail instead.
+      - run: shellcheck --version
+      - run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: actionlint
