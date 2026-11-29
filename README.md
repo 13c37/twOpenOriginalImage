@@ -41,6 +41,9 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.44
+- more robust: photos still open if x changes its page layout.
+
 ### 0.1.43
 - fixed: downloads and zips no longer save error pages as photos, and one failed photo no longer stops the whole zip.
 - fixed: the viewer could start on the wrong photo, keep a too small size after enlarging the window, or get mixed up when closed and reopened quickly.
