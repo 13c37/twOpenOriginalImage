@@ -57,7 +57,7 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
 | viewer bar (dark) | `#1b2836` (old dim blue) | cosmetic: x's new ui has no dim | new ui: `--x-bg-primary` / `--x-fg-primary` / `--x-border-normal`; old ui unchanged |
 | settings "auto" theme | system colour scheme | cosmetic: x's own setting can differ from the system's | follows x's theme on x, the system elsewhere |
 | full photo list | react fiber `mediaItems` / `tweet.media_entities2`, syndication fallback | low: the carousel has every photo in the dom anyway | unchanged |
-| post / quote / author / url | `article`, `[data-href]`, timestamp link, `div[dir=auto]` in profile links | low, same anchors cpft uses | unchanged |
+| post / quote / author / url | `article`, `[data-href]`, timestamp link, `div[dir=auto]` in profile links | low, same anchors cpft uses | unchanged; since 0.1.45 the timestamp link of an edited post (`/user/status/id/history`) counts too, as in cpft [`8fc8b66`](https://github.com/insin/control-panel-for-twitter/commit/8fc8b66) |
 | action bar | `[role=group]` with `[data-engagement-action="reply"]` | low, cpft uses the same hook | unchanged |
 | observer | one `MutationObserver` on `body`, scans at most every 100 ms | ok | unchanged |
 | keyboard help (`/i/keyboard_shortcuts`) | old-ui dialog only | the key `v` hint isn't shown on the new ui | not done (see open points) |

@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.44
+// @version         0.1.45
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -927,8 +927,9 @@ function get_tweet_link_on_new_x_client( tweet ) {
     // returns { href } like the timestamp link of the old client
     const
         get_status_url = ( url ) => {
-            const match = /^\/[^\/]+\/status\/\d+\/?$/.exec( url ? new URL( url, location.href ).pathname : '' );
-            return match ? new URL( match[ 0 ].replace( /\/$/, '' ), location.href ).href : null;
+            // an edited post's timestamp links to its edit history (".../status/ID/history")
+            const match = /^(\/[^\/]+\/status\/\d+)(?:\/history)?\/?$/.exec( url ? new URL( url, location.href ).pathname : '' );
+            return match ? new URL( match[ 1 ], location.href ).href : null;
         },
         // timeline: the post sits in a link-like wrapper
         wrapper_url = get_status_url( tweet.parentElement && tweet.parentElement.getAttribute( 'data-href' ) );
