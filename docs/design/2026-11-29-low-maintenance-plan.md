@@ -11,7 +11,7 @@
 
 ## global constraints
 
-- all ui text and docs lowercase; commit as 13c37, no attribution lines.
+- all ui text and docs lowercase.
 - normal click path unchanged; existing 84 tests stay green.
 - ctrl / cmd / shift+alt / middle click and option "click on photo" off: fallback does nothing.
 
