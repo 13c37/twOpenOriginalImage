@@ -68,6 +68,7 @@ jobs:
             echo "::error file=README.md::no changelog entry '### $VERSION' in README.md"
             exit 1
           fi
+          # shellcheck disable=SC2016 # backticks are literal markdown, not command substitution
           printf '\ninstall: click `%s` below with a userscript manager installed, or get it from [greasy fork](https://greasyfork.org/en/scripts/606352-twopenoriginalimage).\n' "$SCRIPT" >> notes.md
           cat notes.md
 
