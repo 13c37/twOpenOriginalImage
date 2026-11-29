@@ -11,7 +11,7 @@ everything you write in this repo is lowercase: commit messages, pr titles and b
 
 - every release: bump `@version` in the userscript header and add a readme changelog entry.
 - changelog: only user-facing changes, short. no internal refactors.
-- run `python tests/suite.py` (all pass) before every push; check new-layout changes in the real browser too. ask before pushing or publishing.
+- run `python tests/suite.py` (all pass) before every push; check new-layout changes in the real browser too. once they pass, push and open a pr without asking.
 - update `GREASYFORK.md` when user-facing text changes. greasy fork (script 606352) syncs automatically from the raw github file after a push.
 - keep the mit licence and credit furyu (original author) and coxxs (0.1.17–0.1.22). credit control panel for twitter (mit) where its ideas or code are used.
 
