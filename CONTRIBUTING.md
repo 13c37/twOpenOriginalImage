@@ -41,4 +41,4 @@ x serves the old react native client (`#react-root`, `data-testid`) or the new o
 
 ### testing setup
 
-maintainer: violentmonkey on chrome (windows), 1440p at 125 % and 1080p, dark and light themes.
+maintainer: violentmonkey on helium (chromium, windows), 1440p at 125 % and 1080p, dark and light themes.

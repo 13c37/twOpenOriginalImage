@@ -198,6 +198,21 @@ async def new_client(p):
     check('J2 status page: light mode bar is white', got==['222_1'] and bg=='rgb(255, 255, 255)', bg)
     check('J3 status page: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
+
+    # ---- P: key c copies the current photo ----
+    b,ctx,pg,st=await setup(p,**new)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
+    await pg.click(photo('/nasa/status/111/photo/1')); await shown(pg,2)
+    await pg.keyboard.press('c')
+    try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
+    except PlaywrightTimeoutError: pass
+    lbl=await ev(pg,f"()=>document.querySelector('{HD} .help-copy')?.textContent")
+    clip=await ev(pg,"""async()=>{const it=(await navigator.clipboard.read())[0];if(!it||!it.types.includes('image/png'))return it?it.types:null;
+      const bmp=await createImageBitmap(await it.getType('image/png'));return [bmp.width,bmp.height]}""")
+    check('P1 new client: key c copies the current photo as png', clip==[1600,2000], clip)
+    check('P2 new client: bar shows [c]copied', lbl=='[c]copied', lbl)
+    check('P3 new client: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
     b,ctx,pg,st=await setup(p,path='/dave/status/777',**new)
     await pg.click(photo('/erin/status/888/photo/1')); got=await shown(pg,1); info=await viewer_post(pg)
     check('J4 status page: post url when only the quote has photos', got==['888_1'] and info==['https://x.com/dave/status/777','Dave','dave'], (got,info))
