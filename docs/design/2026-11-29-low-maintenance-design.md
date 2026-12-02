@@ -21,9 +21,9 @@ the script should keep working when x changes its page, and the maintainer shoul
 
 ## b. weekly check
 
-- scheduled task, monday morning (europe/berlin), fresh session each time.
+- runs every monday morning (europe/berlin), outside the repo; no repo code.
 - checks: x.com still serves the new client's signals (entry script, `<html data-app-version>`, `TwitterChirp`); the embed service still returns photos for a known 4-photo post; new greasy fork feedback or github issues in the last 7 days.
-- notifies by push only when something is off; silent otherwise.
+- reports only when something is off; silent otherwise.
 - read-only: never pushes, merges or edits anything.
 
 ## builder's calls
