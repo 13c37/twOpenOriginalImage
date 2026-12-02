@@ -41,6 +41,9 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.47
+- the <kbd>c</kbd> result stands out: `[c]copied` in the accent colour, `[c]copy failed` in red, for 1.5 s.
+
 ### 0.1.46
 - new: <kbd>c</kbd> in the viewer copies the current photo to the clipboard (as png). also works on the image page in new-tab mode.
 
