@@ -75,7 +75,7 @@ async def setup(p, query='', locale='en-US', fixture='fixture.html', path='/home
             await r.fulfill(status=404, body=''); return
         if orig: await asyncio.sleep(DELAY)
         n = (int(m.group(2)) - 1) % 20 + 1
-        await r.fulfill(path=IMG / f'p{n}.{fm}', content_type='image/' + ('jpeg' if fm == 'jpg' else 'png'))
+        await r.fulfill(path=IMG / f'p{n}.{fm}', content_type='image/' + ('jpeg' if fm == 'jpg' else 'png'), headers={'access-control-allow-origin': '*'})
     async def abs_(r): await r.fulfill(body='', content_type='application/javascript')  # entry script of the new client
     await ctx.route('https://abs.twimg.com/**', abs_)
     await ctx.route('https://x.com/**', x); await ctx.route('https://local.test/**', local); await ctx.route('https://pbs.twimg.com/**', pbs)
@@ -197,6 +197,21 @@ async def new_client(p):
     bg=await ev(pg,f"()=>{{const h=document.querySelector('{HD}');return h&&getComputedStyle(h).backgroundColor}}")
     check('J2 status page: light mode bar is white', got==['222_1'] and bg=='rgb(255, 255, 255)', bg)
     check('J3 status page: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- P: key c copies the current photo ----
+    b,ctx,pg,st=await setup(p,**new)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
+    await pg.click(photo('/nasa/status/111/photo/1')); await shown(pg,2)
+    await pg.keyboard.press('c')
+    try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
+    except PlaywrightTimeoutError: pass
+    lbl=await ev(pg,f"()=>document.querySelector('{HD} .help-copy')?.textContent")
+    clip=await ev(pg,"""async()=>{const it=(await navigator.clipboard.read())[0];if(!it||!it.types.includes('image/png'))return it?it.types:null;
+      const bmp=await createImageBitmap(await it.getType('image/png'));return [bmp.width,bmp.height]}""")
+    check('P1 new client: key c copies the current photo as png', clip==[1600,2000], clip)
+    check('P2 new client: bar shows [c]copied', lbl=='[c]copied', lbl)
+    check('P3 new client: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
     b,ctx,pg,st=await setup(p,path='/dave/status/777',**new)
     await pg.click(photo('/erin/status/888/photo/1')); got=await shown(pg,1); info=await viewer_post(pg)
@@ -412,6 +427,30 @@ async def main():
     check('K1 viewer opens on photo 4 of 20', s=='4 / 20', s)
     check('K2 photo 4 is in place from the first frame on (no scrolling through other photos)', pos and 0<=pos[-1]<=60 and max(pos)-min(pos)<=2, (len(pos),sorted(set(pos))[:8]))
     check('K3 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # ---- O: key c copies the current photo as png ----
+    b,ctx,pg,st=await setup(p)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
+    await pg.click('[id="111"] a[href$="/photo/1"] img'); await ready(pg); await pg.wait_for_timeout(300)
+    await pg.keyboard.press('j'); await pg.wait_for_timeout(700)
+    await pg.keyboard.press('c')
+    try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
+    except PlaywrightTimeoutError: pass
+    lbl=await ev(pg,f"()=>document.querySelector('{HD} .help-copy')?.textContent")
+    clip=await ev(pg,"""async()=>{const it=(await navigator.clipboard.read())[0];if(!it||!it.types.includes('image/png'))return it?it.types:null;
+      const bmp=await createImageBitmap(await it.getType('image/png'));const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const g=c.getContext('2d');g.drawImage(bmp,0,0);
+      return [bmp.width,bmp.height,[...g.getImageData(5,5,1,1).data].slice(0,3)]}""")
+    check('O1 key c copies the current photo (2 of 20) as png', clip and clip[0]==1600 and clip[1]==1200, clip)
+    check('O2 bar shows [c]copied', lbl=='[c]copied', lbl)
+    await pg.wait_for_timeout(1800)
+    lbl=await ev(pg,f"()=>document.querySelector('{HD} .help-copy')?.textContent")
+    check('O3 bar label goes back to [c]copy', lbl=='[c]copy', lbl)
+    await ev(pg,"()=>navigator.clipboard.writeText('keep')")
+    await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(800)
+    txt=await ev(pg,"async()=>{try{return await navigator.clipboard.readText()}catch(e){return String(e)}}")
+    check('O4 ctrl+c is left to the browser (no photo copied)', txt=='keep', txt)
+    check('O5 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
     # ---- F to J: x's redesigned web client ----

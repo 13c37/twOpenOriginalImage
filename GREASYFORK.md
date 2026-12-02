@@ -17,7 +17,7 @@
 - **click** a photo → all originals on one page
 - **alt + click** → one image per page
 - **shift + click** → download the selected image
-- in the viewer: **j** / **k** next / previous · **d** download · **z** zip · **s** size · **b** background · **esc** close
+- in the viewer: **j** / **k** next / previous · **d** download · **z** zip · **c** copy · **s** size · **b** background · **esc** close
 - settings: userscript manager menu → **settings**
 
 ### credits

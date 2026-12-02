@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.45
+// @version         0.1.46
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -241,6 +241,9 @@ switch ( LANGUAGE ) {
         OPTIONS.HELP_OVERLAY_SHORTCUT_MOVE_PREVIOUS = '[k]前の画像';
         OPTIONS.HELP_OVERLAY_SHORTCUT_DOWNLOAD = '[d]保存';
         OPTIONS.HELP_OVERLAY_SHORTCUT_DOWNLOAD_ZIP = '[z]ZIP';
+        OPTIONS.HELP_OVERLAY_SHORTCUT_COPY = '[c]コピー';
+        OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE = '[c]コピー済み';
+        OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_FAILED = '[c]コピー失敗';
         OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE = '[s]サイズ:';
         OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE_FULL = '原寸';
         OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE_FIT_WIDTH = '幅調節';
@@ -267,6 +270,9 @@ switch ( LANGUAGE ) {
         OPTIONS.HELP_OVERLAY_SHORTCUT_MOVE_PREVIOUS = '[k]previous';
         OPTIONS.HELP_OVERLAY_SHORTCUT_DOWNLOAD = '[d]download';
         OPTIONS.HELP_OVERLAY_SHORTCUT_DOWNLOAD_ZIP = '[z]zip';
+        OPTIONS.HELP_OVERLAY_SHORTCUT_COPY = '[c]copy';
+        OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE = '[c]copied';
+        OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_FAILED = '[c]copy failed';
         OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE = '[s]size:';
         OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE_FULL = 'full';
         OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE_FIT_WIDTH = 'fit-width';
@@ -1339,6 +1345,53 @@ var create_download_link = ( function () {
 } )(); // end of create_download_link()
 
 
+function can_copy_image() {
+    return !! ( navigator.clipboard && navigator.clipboard.write && ( typeof ClipboardItem == 'function' ) );
+} // end of can_copy_image()
+
+
+function copy_image_to_clipboard( img_url ) {
+    // the clipboard only takes png: fetch the photo (cors-free via GM_xmlhttpRequest) and re-encode it.
+    // the promise goes into ClipboardItem so write() still runs inside the key event (user activation).
+    function fetch_blob() {
+        return new Promise( ( resolve, reject ) => {
+            if ( typeof GM_xmlhttpRequest != 'function' ) {
+                fetch( img_url ).then( ( response ) => response.ok ? response.blob() : Promise.reject( new Error( 'http ' + response.status ) ) ).then( resolve, reject );
+                return;
+            }
+            GM_xmlhttpRequest( {
+                method : 'GET'
+            ,   url : img_url
+            ,   responseType : 'blob'
+            ,   onload : ( response ) => ( ( 200 <= response.status ) && ( response.status < 300 ) && response.response ) ? resolve( response.response ) : reject( new Error( 'http ' + response.status ) )
+            ,   onerror : () => reject( new Error( 'network error' ) )
+            } );
+        } );
+    } // end of fetch_blob()
+
+    function to_png( blob ) {
+        if ( blob.type == 'image/png' ) {
+            return blob;
+        }
+        return createImageBitmap( blob ).then( ( bitmap ) => {
+            var canvas = d.createElement( 'canvas' );
+
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            canvas.getContext( '2d' ).drawImage( bitmap, 0, 0 );
+            bitmap.close();
+
+            return new Promise( ( resolve, reject ) => canvas.toBlob( ( png ) => png ? resolve( png ) : reject( new Error( 'png encode failed' ) ), 'image/png' ) );
+        } );
+    } // end of to_png()
+
+    if ( ( ! img_url ) || ( ! can_copy_image() ) ) {
+        return Promise.reject( new Error( 'clipboard not available' ) );
+    }
+    return navigator.clipboard.write( [ new ClipboardItem( { 'image/png' : fetch_blob().then( to_png ) } ) ] );
+} // end of copy_image_to_clipboard()
+
+
 function save_blob( filename, blob ) {
     function _save() {
         var blob_url = URL.createObjectURL( blob ),
@@ -1690,6 +1743,11 @@ function initialize_download_helper() {
             switch ( key_code ) {
                 case 68 : // [d]
                     link.click(); // ダウンロード開始
+                    break;
+                case 67 : // [c]
+                    var page_img = d.querySelector( 'img' );
+
+                    copy_image_to_clipboard( page_img && page_img.src ).catch( ( error ) => log_error( 'copy image', error ) );
                     break;
             }
         } );
@@ -2626,6 +2684,27 @@ function initialize( user_options ) {
                             clear_timerid_list();
                             image_overlay_container_download_image_zip();
                         } );
+
+                        add_event( image_overlay_container, 'copy-image', function () {
+                            var current_image = image_overlay_container.querySelector( '.image-link-container.current img.original-image' ),
+                                help_copy = d.querySelector( '#' + SCRIPT_NAME + '_image_overlay_header .help-copy' );
+
+                            function show_result( label ) {
+                                if ( ! help_copy ) {
+                                    return;
+                                }
+                                set_help_label( help_copy, label );
+                                clearTimeout( help_copy._reset_timerid );
+                                help_copy._reset_timerid = setTimeout( () => set_help_label( help_copy, OPTIONS.HELP_OVERLAY_SHORTCUT_COPY ), 1500 );
+                            } // end of show_result()
+
+                            copy_image_to_clipboard( current_image && current_image.src ).then( () => {
+                                show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE );
+                            } ).catch( ( error ) => {
+                                log_error( 'copy image', error );
+                                show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_FAILED );
+                            } );
+                        } );
                         
                         d.body.appendChild( image_overlay_container );
                         
@@ -3310,7 +3389,25 @@ function initialize( user_options ) {
                 
                 image_overlay_shortcut_help.appendChild( help_download_zip );
             }
-            
+
+            if ( can_copy_image() ) {
+                var help_copy = import_node( help_item_template );
+
+                help_copy.classList.add( 'help-copy' );
+                set_help_label( help_copy, OPTIONS.HELP_OVERLAY_SHORTCUT_COPY );
+
+                add_event( help_copy, 'click', function ( event ) {
+                    event.stopPropagation();
+                    event.preventDefault();
+
+                    fire_event( image_overlay_container, 'copy-image' );
+
+                    return false;
+                } );
+
+                image_overlay_shortcut_help.appendChild( help_copy );
+            }
+
             var toggle_image_size = ( function () {
                 var image_size_types = {
                         'fit-width' : 'full'
@@ -4860,6 +4957,9 @@ function initialize( user_options ) {
                 break;
             case 90 : // [z]
                 fire_event( image_overlay_container, 'download-image-zip' );
+                break;
+            case 67 : // [c] (ctrl+c is left to the browser above)
+                fire_event( image_overlay_container, 'copy-image' );
                 break;
             case 83 : // [s]
             case 87 : // [w] (互換性のため残す)
