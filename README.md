@@ -29,7 +29,7 @@ click any photo in a post (or enable the icon button under *post button* in sett
 | one image per page | <kbd>alt</kbd> + click |
 | download selected image | <kbd>shift</kbd> + click |
 
-in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close.
+in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>c</kbd> copy · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close.
 
 settings: userscript manager menu → **settings**. theme (dark / light / auto, which follows x) is under *general*.
 
@@ -40,6 +40,9 @@ settings: userscript manager menu → **settings**. theme (dark / light / auto, 
 open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the post url and your browser + userscript manager.
 
 ## changelog
+
+### 0.1.46
+- new: <kbd>c</kbd> in the viewer copies the current photo to the clipboard (as png). also works on the image page in new-tab mode.
 
 ### 0.1.45
 - fixed: on an opened post that was edited, the viewer had no post link and photos of a quoted post didn't open.

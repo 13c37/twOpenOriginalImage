@@ -3,7 +3,7 @@
 window.GM_info={script:{version:'TEST',homepage:''}};window.__menu=[];
 const Q=new URLSearchParams(location.search);window.__xhr=[];if(Q.get('iframeopen')){window.open=function(u,n){const f=document.createElement('iframe');f.name=n;f.id='__tab';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:99999;background:#fff';document.documentElement.appendChild(f);f.contentWindow.close=function(){f.remove()};return f.contentWindow;};}window.__zip=[];
 window.GM={getValue:async(k,d)=>(Q.get('cfg')&&/Config$/.test(k))?Q.get('cfg'):d,setValue:async()=>{},registerMenuCommand:(n,f)=>__menu.push({n,f})};
-window.GM_getValue=()=>undefined;window.GM_setValue=()=>{};window.GM_xmlhttpRequest=(o)=>{__xhr.push(o.url)};window.GM_download=()=>{};window.JSZip=function(){this.file=(n)=>{__zip.push(n);return this};this.folder=()=>this;this.generateAsync=()=>new Promise(()=>{});};window.saveAs=()=>{};
+window.GM_getValue=()=>undefined;window.GM_setValue=()=>{};window.GM_xmlhttpRequest=(o)=>{__xhr.push(o.url);if(o.responseType=='blob')fetch(o.url).then(async r=>o.onload({status:r.status,response:await r.blob()}),()=>o.onerror({}));};window.GM_download=()=>{};window.JSZip=function(){this.file=(n)=>{__zip.push(n);return this};this.folder=()=>this;this.generateAsync=()=>new Promise(()=>{});};window.saveAs=()=>{};
 </script><script src="https://local.test/gm_config.js"></script></head><body><script>if(Q.get("light")){document.write("<style>body{background:#fff!important;color:#000}</style>")}</script>
 <div id="react-root"><div data-testid="primaryColumn">
 <script>
