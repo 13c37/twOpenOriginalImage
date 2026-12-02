@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.46
+// @version         0.1.47
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -2689,20 +2689,24 @@ function initialize( user_options ) {
                             var current_image = image_overlay_container.querySelector( '.image-link-container.current img.original-image' ),
                                 help_copy = d.querySelector( '#' + SCRIPT_NAME + '_image_overlay_header .help-copy' );
 
-                            function show_result( label ) {
+                            function show_result( label, result ) {
                                 if ( ! help_copy ) {
                                     return;
                                 }
                                 set_help_label( help_copy, label );
+                                help_copy.setAttribute( 'data-result', result ); // colours the label (see set_user_css)
                                 clearTimeout( help_copy._reset_timerid );
-                                help_copy._reset_timerid = setTimeout( () => set_help_label( help_copy, OPTIONS.HELP_OVERLAY_SHORTCUT_COPY ), 1500 );
+                                help_copy._reset_timerid = setTimeout( () => {
+                                    set_help_label( help_copy, OPTIONS.HELP_OVERLAY_SHORTCUT_COPY );
+                                    help_copy.removeAttribute( 'data-result' );
+                                }, 1500 );
                             } // end of show_result()
 
                             copy_image_to_clipboard( current_image && current_image.src ).then( () => {
-                                show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE );
+                                show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE, 'done' );
                             } ).catch( ( error ) => {
                                 log_error( 'copy image', error );
-                                show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_FAILED );
+                                show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_FAILED, 'failed' );
                             } );
                         } );
                         
@@ -5190,6 +5194,9 @@ function initialize( user_options ) {
             css_rule_lines.push( night_header + '{background:var(--x-bg-primary, #000) !important; color:var(--x-fg-primary, #fff) !important; border-bottom-color:var(--x-border-normal, #2f3336) !important;}' );
             css_rule_lines.push( header_selector + ' .help-item:hover, ' + header_selector + ' .' + SCRIPT_NAME + '_close_overlay:hover{color:var(--x-fg-brand, rgb(29, 155, 240)) !important;}' );
         }
+        // [c]copied / [c]copy failed: accent / red for the 1.5 s the result shows (after the hover rules, so it wins)
+        css_rule_lines.push( header_selector + ' .help-copy[data-result="done"]{color:' + ( is_new_x_client() ? 'var(--x-fg-brand, rgb(29, 155, 240))' : 'rgb(29, 155, 240)' ) + ' !important;}' );
+        css_rule_lines.push( header_selector + ' .help-copy[data-result="failed"]{color:rgb(244, 33, 46) !important;}' );
         css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_container{overscroll-behavior:contain;}' );
         css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_loading{text-transform:lowercase;}' );
         
