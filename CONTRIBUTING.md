@@ -19,7 +19,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 ### releases
 
 - every release: bump `@version` in the userscript header and add a readme changelog entry `### <version>` in the same commit.
-- github releases are automatic: never create tags or releases by hand. on every push to main that touches the script, `.github/workflows/release.yml` reads `@version` and, if tag `v<version>` doesn't exist yet, creates it plus a release titled `<version>` with the readme changelog entry as notes and `twOpenOriginalImage.user.js` attached. a push without a version bump releases nothing; a bump without a changelog entry fails the workflow.
+- github releases are automatic (`.github/workflows/release.yml`): never create tags or releases by hand. a bump without a changelog entry fails the workflow.
 - changelog: only user-facing changes, short. no internal refactors.
 - run `python tests/suite.py` (all pass) before every push; check new-layout changes in the real browser too. ci runs the same suite on every pr.
 - ci also runs `actionlint` (with shellcheck) on `.github/workflows/`; keep it clean when you change a workflow.
@@ -33,7 +33,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - keys stay: `j` next, `k` previous, `esc` close. don't remap ←/→.
 - x's font (chirp stack) and colours, dark and light themes. on the new layout use x's css tokens (`--x-*`) with fallbacks.
 - all settings on one screen.
-- keep it fast: one scoped `MutationObserver`, cheap checks, no polling.
+- keep it fast: one scoped `MutationObserver` for page scans (plus one on `<html data-theme>` while settings are open), cheap checks, no polling.
 
 ### x's two layouts
 

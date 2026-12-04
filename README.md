@@ -15,7 +15,7 @@ open and save images from x (twitter) in original size (`name=orig`). works on p
 ## install
 
 1. install a userscript manager: [violentmonkey](https://violentmonkey.github.io/), [tampermonkey](https://www.tampermonkey.net/) or [scriptcat](https://docs.scriptcat.org/en/).
-2. install the script from **[greasy fork](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)** or from the [latest github release](https://github.com/13c37/twOpenOriginalImage/releases/latest/download/twOpenOriginalImage.user.js), published automatically for every version ([all releases](https://github.com/13c37/twOpenOriginalImage/releases))
+2. install the script from **[greasy fork](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)** or from the [latest github release](https://github.com/13c37/twOpenOriginalImage/releases/latest/download/twOpenOriginalImage.user.js), published automatically for every version ([all releases](https://github.com/13c37/twOpenOriginalImage/releases)).
 
 updates arrive automatically through your userscript manager.
 
