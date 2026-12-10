@@ -21,6 +21,12 @@
 - in the viewer: **j** / **k** next / previous · **d** download · **z** zip · **c** copy · **s** size · **b** background · **esc** close
 - settings: userscript manager menu → **settings**
 
+### related
+- [xsave](https://greasyfork.org/en/scripts/610085-xsave): one download button per post for photos, videos and gifs.
+- [xembed](https://greasyfork.org/en/scripts/610190-xembed): copy post links as embed links (fixupx, fxtwitter, vxtwitter) for discord.
+
+the settings panels close each other.
+
 ### credits
 original author: **furyu** ([website](https://memo.furyutei.com/) · [support furyu](https://memo.furyutei.com/about#send_donation)). versions 0.1.17–0.1.22 by coxxs. maintained by 13c37.
 
