@@ -37,7 +37,7 @@ settings: userscript manager menu → **settings**. theme (dark / light / auto, 
 
 <img src="docs/settings.png" alt="settings window" width="720">
 
-## bugs
+## troubleshooting
 
 open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the post url and your browser + userscript manager.
 
