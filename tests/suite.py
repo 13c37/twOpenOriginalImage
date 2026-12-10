@@ -470,7 +470,14 @@ async def main():
         check(f'E2 settings {theme}: list never under header/credits/buttons', r['noOverlap'])
         check(f'E3 settings {theme}: all text lowercase', r['lower'])
         check(f'E4 settings {theme}: Chirp font', r['font']=='TwitterChirp', r['font'])
-    check('E5 no page errors', not st['errs'], st['errs'][:2])
+    heard=await ev(pg,"()=>{let n=0;document.addEventListener('13c37:settings-open',()=>n++);document.dispatchEvent(new CustomEvent('13c37:settings-open'));return [n, !!document.querySelector('iframe[id$=Config]')]}")
+    await pg.wait_for_timeout(300)
+    gone=await ev(pg,"()=>!document.querySelector('iframe[id$=Config]')||getComputedStyle(document.querySelector('iframe[id$=Config]')).display=='none'")
+    check('E5 another script opening its settings (13c37:settings-open) closes ours', gone, heard)
+    await ev(pg,"()=>{window.__heard=0;document.addEventListener('13c37:settings-open',()=>__heard++);__menu[0].f()}"); await pg.wait_for_timeout(800)
+    r=await ev(pg,"()=>[__heard, !!document.querySelector('iframe[id$=Config]')&&getComputedStyle(document.querySelector('iframe[id$=Config]')).display!='none']")
+    check('E6 opening our settings announces it and stays open', r==[1,True], r)
+    check('E7 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
     # ---- K: opening on a later photo jumps straight to it ----
