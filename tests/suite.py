@@ -334,7 +334,7 @@ async def new_client(p):
     px0=await pixel()
     await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(800)
     px1=await pixel()
-    check('L27 settings over a dark-scheme page: the page shows through x's modal mask', all(abs(b1-round(b0*0.6+m*0.4))<=3 for b0,b1,m in zip(px0,px1,(91,112,131))), (px0,px1))
+    check("L27 settings over a dark-scheme page: the page shows through x's modal mask", all(abs(b1-round(b0*0.6+m*0.4))<=3 for b0,b1,m in zip(px0,px1,(91,112,131))), (px0,px1))
     await b.close()
 
     # ---- M: shortcuts while typing, quick close and reopen ----
