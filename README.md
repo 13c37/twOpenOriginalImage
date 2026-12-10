@@ -30,7 +30,7 @@ click any photo in a post (or enable the icon button under *post button* in sett
 | one image per page | <kbd>alt</kbd> + click |
 | download selected image | <kbd>shift</kbd> + click |
 
-on the new layout you can also drag a photo carousel with the mouse to flip through it.
+on the new layout you can also drag a photo carousel with the mouse, like scrolling a page.
 
 in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>c</kbd> copy · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close.
 
@@ -43,6 +43,10 @@ settings: userscript manager menu → **settings**. theme (dark / light / auto, 
 open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the post url and your browser + userscript manager.
 
 ## changelog
+
+### 0.1.51
+- new layout: dragging a photo carousel now works like scrolling a page. it stays where you let go instead of snapping to a photo, and a quick fling glides on. a plain click still opens the viewer.
+- fixed: the settings window no longer covers x with a white sheet. the page now shows through x's own modal mask, the same as in [xsave](https://github.com/13c37/xsave).
 
 ### 0.1.50
 - settings: opening the settings of [xsave](https://github.com/13c37/xsave) closes these and vice versa, so the two windows never stack.
