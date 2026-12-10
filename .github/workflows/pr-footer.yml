@@ -4,9 +4,12 @@ name: pr footer
 # runs whenever a pr body is written (some tooling re-adds the footer on every edit),
 # and sweeps every pr once when this workflow changes on main.
 # edits made with github.token don't trigger workflows, so this can't loop.
+# pull_request, not pull_request_target: github blocks pull_request_target on public repos
+# by default (every run ended in startup_failure). prs from this repo's own branches get a
+# writable token; fork prs get a read-only one and are skipped.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, ready_for_review, synchronize, closed]
   push:
     branches: [main]
@@ -17,6 +20,7 @@ permissions: {}
 
 jobs:
   strip:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
