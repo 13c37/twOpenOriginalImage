@@ -60,11 +60,13 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
 | post / quote / author / url | `article`, `[data-href]`, timestamp link, `div[dir=auto]` in profile links | low, same anchors cpft uses | unchanged; since 0.1.45 the timestamp link of an edited post (`/user/status/id/history`) counts too, as in cpft [`8fc8b66`](https://github.com/insin/control-panel-for-twitter/commit/8fc8b66) |
 | action bar | `[role=group]` with `[data-engagement-action="reply"]` | low, cpft uses the same hook | unchanged |
 | observer | one `MutationObserver` on `body`, scans at most every 100 ms | ok | unchanged |
-| keyboard help (`/i/keyboard_shortcuts`) | old-ui dialog only | the key `v` hint isn't shown on the new ui | not done (see open points) |
+| keyboard help (`/i/keyboard_shortcuts`) | old ui: dialog by `data-testid`; new ui: modal `[role=dialog]` with `ul > li > (span, kbd)` rows | low | since 0.1.49 the `v` row is cloned from x's last row and appended to the last list |
 
-## carousel drag (0.1.48)
+## carousel drag (0.1.48, settling fixed in 0.1.49)
 
 - mouse drag on `:is([class~="group/carousel"], [class~="group/slides"]) .overflow-x-auto` scrolls it 1:1; on release it settles on the nearest photo, and a drag over 40 px always moves at least one.
+- settling uses x's own carousel math (x-web module `carousel`, checked 10 dec 2026): the box is the scroller minus its `scroll-padding`; a slide with `snap-center` is centred in it, `snap-end` aligns right, anything else left (mirrored in rtl). nearest slide = smallest offset, then `scrollBy(offset, smooth)`.
+- why: x's prev/next buttons keep no index, they pick the first slide fully outside the padded box on that side. 0.1.48 left-aligned the photo, so x's back button only re-centred the current photo instead of going back one (user report, 10 dec 2026). tests L21–L26 replay x's button logic in the fixture (`?xsnap=1`).
 - more than 6 px of movement is a drag: the click that follows is swallowed (capture on `window`), so neither our viewer nor x opens. less is a normal click.
 - one delegated `mousedown` listener on the document, only on the new layout; no observer. touch is left alone (it already swipes).
 - x's `scroll-snap-type` / `scroll-behavior` are switched off inline while dragging and restored after, so snap doesn't fight the drag.
@@ -79,6 +81,5 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
 ## open points
 
 - x's own media viewer (`[data-slot="xds-modal-surface"]`) can show a reply timeline. posts in it get the same handling as on the timeline. needs a check logged in.
-- the keyboard-shortcut help on the new ui hasn't been looked at.
 - `/mediaviewer`: confirm in a logged-in browser that it only shows videos.
 - logged-in markup (timelines, the media tab, the carousel) couldn't be fetched from the test machine. the fixture follows cpft's selectors and has to be checked in the real browser (checklist in the pr).

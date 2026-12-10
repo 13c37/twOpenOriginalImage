@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.48
+// @version         0.1.49
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -4676,6 +4676,9 @@ function initialize( user_options ) {
                 return false;
             }
             
+            if ( is_new_x_client() ) {
+                return add_new_x_help_item();
+            }
             
             var shortcut_parents = d.querySelectorAll( '[aria-labelledby="modal-header"] ul[role="list"]' );
             
@@ -4722,6 +4725,36 @@ function initialize( user_options ) {
         }
         
         return true;
+        
+        // new layout: x's list is "div > h3 + ul > li > (span label, kbd keys)" inside the modal.
+        // clone x's last row so the hint looks native; skip if x's markup changed.
+        function add_new_x_help_item() {
+            const
+                lists = to_array( d.querySelectorAll( '[role="dialog"] ul, main ul' ) ).filter( ( ul ) => ul.querySelector( ':scope > li > kbd' ) );
+            
+            if ( lists.length <= 0 ) {
+                return false;
+            }
+            const list = lists[ lists.length - 1 ];
+            
+            if ( d.querySelector( '.' + SCRIPT_NAME + '_key_help' ) ) {
+                return false;
+            }
+            const
+                item = list.querySelector( ':scope > li:last-of-type' ).cloneNode( true ),
+                label = item.firstElementChild,
+                keys = item.querySelector( ':scope > kbd' );
+            
+            if ( ( ! label ) || ( label === keys ) || ( ! keys ) ) {
+                return false;
+            }
+            item.classList.add( SCRIPT_NAME + '_key_help' );
+            item.removeAttribute( 'id' );
+            label.textContent = OPTIONS.HELP_KEYPRESS_DISPLAY_IMAGES;
+            keys.textContent = OPTIONS.HELP_KEYCHAR_DISPLAY_IMAGES.toUpperCase();
+            list.appendChild( item );
+            return true;
+        } // end of add_new_x_help_item()
     } // end of check_help_dialog()
     
     
@@ -5083,11 +5116,34 @@ function initialize( user_options ) {
                 start_x = event.clientX,
                 start_scroll = scroller.scrollLeft,
                 saved_style = { snap : scroller.style.scrollSnapType, behavior : scroller.style.scrollBehavior },
-                slide_positions = () => {
-                    const scroller_left = scroller.getBoundingClientRect().left - scroller.scrollLeft;
-                    return Array.from( scroller.children ).map( slide => slide.getBoundingClientRect().left - scroller_left );
+                is_rtl = getComputedStyle( scroller ).direction == 'rtl',
+                // how far to scroll so a slide sits where x's own prev/next buttons put it:
+                // aligned by the slide's snap class (snap-center / snap-end / start) inside the scroll-padding box.
+                // same math as x's carousel, so x's buttons keep working after a drag.
+                align_offsets = () => {
+                    const
+                        rect = scroller.getBoundingClientRect(),
+                        style = getComputedStyle( scroller ),
+                        box_left = rect.left + ( parseFloat( style.scrollPaddingLeft ) || 0 ),
+                        box_right = rect.right - ( parseFloat( style.scrollPaddingRight ) || 0 );
+                    
+                    return Array.from( scroller.children ).map( ( slide ) => {
+                        const r = slide.getBoundingClientRect();
+                        
+                        if ( r.width === 0 ) {
+                            return null;
+                        }
+                        if ( slide.classList.contains( 'snap-center' ) ) {
+                            return ( r.left + r.width / 2 ) - ( box_left + box_right ) / 2;
+                        }
+                        if ( slide.classList.contains( 'snap-end' ) ) {
+                            return is_rtl ? ( r.left - box_left ) : ( r.right - box_right );
+                        }
+                        return is_rtl ? ( r.right - box_right ) : ( r.left - box_left );
+                    } );
                 },
-                nearest_index = ( positions, x ) => positions.reduce( ( best, pos, index ) => ( Math.abs( pos - x ) < Math.abs( positions[ best ] - x ) ) ? index : best, 0 );
+                nearest_index = ( offsets ) => offsets.reduce( ( best, offset, index ) => ( ( offset !== null ) && ( ( best < 0 ) || ( Math.abs( offset ) < Math.abs( offsets[ best ] ) ) ) ) ? index : best, -1 ),
+                start_index = nearest_index( align_offsets() );
             
             let dragging = false;
             
@@ -5127,15 +5183,24 @@ function initialize( user_options ) {
                 
                 const
                     dx = event.clientX - start_x,
-                    positions = slide_positions();
+                    offsets = align_offsets(),
+                    step = ( ( dx < 0 ) != is_rtl ) ? 1 : -1; // dragging left shows the next photo (ltr)
                 
-                let index = nearest_index( positions, scroller.scrollLeft );
+                let index = nearest_index( offsets );
                 
-                if ( ( index == nearest_index( positions, start_scroll ) ) && ( FLIP_THRESHOLD < Math.abs( dx ) ) ) {
-                    index = Math.min( Math.max( index + ( ( dx < 0 ) ? 1 : -1 ), 0 ), positions.length - 1 );
+                if ( ( index == start_index ) && ( FLIP_THRESHOLD < Math.abs( dx ) ) ) {
+                    let next = index + step;
+                    while ( ( 0 <= next ) && ( next < offsets.length ) && ( offsets[ next ] === null ) ) {
+                        next += step;
+                    }
+                    if ( ( 0 <= next ) && ( next < offsets.length ) ) {
+                        index = next;
+                    }
                 }
                 scroller.style.scrollBehavior = saved_style.behavior;
-                scroller.scrollTo( { left : positions[ index ] || 0, behavior : 'smooth' } );
+                if ( 0 <= index ) {
+                    scroller.scrollBy( { left : offsets[ index ], behavior : 'smooth' } );
+                }
                 setTimeout( () => {
                     scroller.style.scrollSnapType = saved_style.snap;
                 }, 400 );
