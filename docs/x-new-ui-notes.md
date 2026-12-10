@@ -26,7 +26,7 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
 | opened post (status page) | `[data-navigation-stop][tabindex="-1"]:has(> article)` | [`script.js#L10647`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L10647) |
 | quoted post frame | `[data-slot="embedded-tweet-frame"]` | [`script.js#L12418`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12418) |
 | photos | `a[href*="/photo/"]` + `img[src*="pbs.twimg.com/media/"]`; the photo sits in `[data-slot="xds-context-menu-trigger"]` (x's "copy photo link" menu) | [`script.js#L4197`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L4197), [`script.js#L12328`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12328) |
-| media carousel | `[class~="group/carousel"]` → `.overflow-x-auto` scroller; **every photo of a post is in the dom**, numbered `/photo/1…n` | [`script.js#L12973`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12973) |
+| media carousel | `[class~="group/carousel"]`, since cpft [`e912bc0`](https://github.com/insin/control-panel-for-twitter/commit/e912bc0) also `[class~="group/slides"]` → `.overflow-x-auto` scroller; **every photo of a post is in the dom**, numbered `/photo/1…n` | [`script.js#L12973`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12973) |
 | action bar | `[data-engagement-action="reply|retweet|like|bookmark|share"]` | [`script.js#L12519`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L12519) |
 | x's media viewer | `[data-base-ui-portal] [role="dialog"][data-slot="xds-modal-surface"][aria-label="<localised 'media viewer'>"]`, route `/user/status/id/(photo|video)/n` | [`script.js#L10650`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L10650), [`script.js#L10660`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L10660) |
 | react data | `__reactFiber$…` key on dom nodes, walk `.return` | [`script.js#L13608`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L13608) |
@@ -61,6 +61,14 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
 | action bar | `[role=group]` with `[data-engagement-action="reply"]` | low, cpft uses the same hook | unchanged |
 | observer | one `MutationObserver` on `body`, scans at most every 100 ms | ok | unchanged |
 | keyboard help (`/i/keyboard_shortcuts`) | old-ui dialog only | the key `v` hint isn't shown on the new ui | not done (see open points) |
+
+## carousel drag (0.1.48)
+
+- mouse drag on `:is([class~="group/carousel"], [class~="group/slides"]) .overflow-x-auto` scrolls it 1:1; on release it settles on the nearest photo, and a drag over 40 px always moves at least one.
+- more than 6 px of movement is a drag: the click that follows is swallowed (capture on `window`), so neither our viewer nor x opens. less is a normal click.
+- one delegated `mousedown` listener on the document, only on the new layout; no observer. touch is left alone (it already swipes).
+- x's `scroll-snap-type` / `scroll-behavior` are switched off inline while dragging and restored after, so snap doesn't fight the drag.
+- setting `CAROUSEL_DRAG` (on by default) under *click actions*.
 
 ## open points
 

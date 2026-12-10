@@ -237,6 +237,36 @@ async def new_client(p):
     await pg.click(photo('/cara/status/1010/photo/5')); got=await shown(pg,20); s=await status(pg)
     check('L11 carousel items that are the photo links themselves: each photo once, in order', got==ids('1010',20) and s=='5 / 20', (s,got[:4]))
     await b.close()
+    # carousel drag: the mouse flips photos like a swipe, a click still opens the viewer
+    sc="document.querySelector('#t1010 .overflow-x-auto')"
+    async def drag(pg, dx, n=1):
+        box=await pg.locator(f'#t1010 .overflow-x-auto > :nth-child({n})').bounding_box()
+        x0=box['x']+box['width']/2; y0=box['y']+box['height']/2
+        await pg.mouse.move(x0,y0); await pg.mouse.down(); await pg.mouse.move(x0+dx,y0,steps=12); await pg.mouse.up()
+        await pg.wait_for_timeout(900)
+        return await ev(pg,f"()=>Math.round({sc}.scrollLeft)")
+    async def slide_left(pg, n):
+        return await ev(pg,f"()=>{{const s={sc};return Math.round(s.children[{n}-1].getBoundingClientRect().left-s.getBoundingClientRect().left+s.scrollLeft)}}")
+    for q,name in [('','carousel'),('?snap=1&slides=1','group/slides carousel with scroll snap')]:
+        b,ctx,pg,st=await setup(p,q,**new)
+        await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+        x2=await slide_left(pg,2); x3=await slide_left(pg,3)
+        got=await drag(pg,-300); nav=await ev(pg,'__nav')
+        check(f'L13 {name}: dragging left scrolls to the next photos, no viewer, x gets no click', got in (x2,x3) and not await viewer_open(pg) and nav==[], (got,x2,x3,nav))
+        got2=await drag(pg,-60,2 if got==x2 else 3)
+        check(f'L14 {name}: a short drag still flips one photo', got2==(x3 if got==x2 else await slide_left(pg,4)), (got,got2))
+        got3=await drag(pg,20,2)
+        check(f'L15 {name}: a tiny drag springs back to the same photo', got3==got2, (got2,got3))
+        await pg.mouse.move(100,100)
+        await pg.click('#t1010 .overflow-x-auto > :nth-child(3)'); got=await shown(pg,20); s=await status(pg)
+        check(f'L16 {name}: a click after dragging still opens the viewer on that photo', got==ids('1010',20) and s=='3 / 20', s)
+        check(f'L17 {name}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(CAROUSEL_DRAG=False),**new)
+    await pg.locator(photo('/cara/status/1010/photo/1')).scroll_into_view_if_needed()
+    got=await drag(pg,-300)
+    check('L18 drag setting off: the mouse does not move the carousel', got==0 and not await viewer_open(pg), got)
+    await b.close()
     b,ctx,pg,st=await setup(p,'?noappver=1',**new)
     await pg.click(photo('/nasa/status/111/photo/1')); got=await shown(pg,20)
     check('L5 new client found by its entry script alone (no data-app-version)', got==ids('111',20), len(got))

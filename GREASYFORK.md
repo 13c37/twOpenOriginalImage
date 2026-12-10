@@ -17,6 +17,7 @@
 - **click** a photo → all originals on one page
 - **alt + click** → one image per page
 - **shift + click** → download the selected image
+- **drag** a photo carousel with the mouse → flip through it (new layout)
 - in the viewer: **j** / **k** next / previous · **d** download · **z** zip · **c** copy · **s** size · **b** background · **esc** close
 - settings: userscript manager menu → **settings**
 
