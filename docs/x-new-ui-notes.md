@@ -76,10 +76,19 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
 
 - added by x in december 2026; cpft calls it `ImmersiveMediaViewer` ([`53d5315`](https://github.com/insin/control-panel-for-twitter/commit/53d5315), [`c2213ed`](https://github.com/insin/control-panel-for-twitter/commit/c2213ed)). it is a vertical, snap-scrolling **video** feed: `[data-immersive-viewer] .snap-y`, info in `[data-testid^="immersive-tweet-ui-content-container"]`, paging with arrows, page up/down and `j`/`k`.
 - photos still open in the normal media viewer at `/photo/N`, which the script handles.
-- no conflict found (checked against cpft v4.99.8, 10 dec 2026): our keypress blocking only runs while our own overlay is open, `j`/`k` are not ours, and the photo-link fallback only reacts to `/photo/` links. nothing to change unless a logged-in check shows photos in this feed.
+- no conflict found (checked against cpft v4.99.8, 10 dec 2026): our keypress blocking only runs while our own overlay is open, `j`/`k` are not ours, and the photo-link fallback only reacts to `/photo/` links.
+- **checked logged in (10 dec 2026):** the feed is videos. a photo post shows up only as the first slide when its `/mediaviewer` url is opened directly (x offers no link to that for photo posts that we found); its photos are plain `<img>` without `/photo/` links and outside any `article`, so the script leaves them alone. the reply panel beside the feed holds normal posts (see below), which work as on the timeline. decision: no code for this feed unless x starts sending photo posts into it.
+
+## logged-in check (10 dec 2026)
+
+checked on x.com logged in (new layout, 1600 px wide) against what the script and `tests/fixture_new.html` assume:
+- timeline posts: `[data-href]:has(> article)` wrappers, photo links `a[href*="/photo/"]` with the `img[src*="pbs.twimg.com/media/"]` inside, in `[data-slot="xds-context-menu-trigger"]`; action bar `[role=group]` with `[data-engagement-action="reply"]`; quoted posts in `[data-slot="embedded-tweet-frame"]`; no `<time>`. all as assumed.
+- new: photo links themselves carry `data-engagement-action="media"`. harmless: the script looks for the bar by `reply`.
+- carousel: `[class~="group/slides"]` → `.overflow-x-auto`, slides `snap-center`, every photo in the dom numbered `/photo/1…n`, buttons "previous media" / "next media". x's scroll-padding is 64 px (fixture: 40 px); the drag code reads it from computed style, so that's fine.
+- x's media viewer: `[data-base-ui-portal] [role=dialog][data-slot="xds-modal-surface"]`, `aria-label="Media Viewer"`. on wide screens it has a reply panel: the opened post in `[data-navigation-stop][tabindex="-1"]:has(> article)`, replies in `[data-href]:has(> article)` with normal photo links, the same structure as the status page. below about 1000 px there is no reply panel.
+- profile `/media` now shows only videos (tabs: posts, replies, reposts, videos). the photo grid lives in search → media: `li > a > a[href*="/photo/"] > img`, no `article`; clicks there should reach the viewer through the photo-link fallback (not tried, see below).
+- not covered: the script itself wasn't running in that browser (no userscript manager there), so this checks markup, not behaviour. the maintainer's check in helium with violentmonkey still applies to code changes.
 
 ## open points
 
-- x's own media viewer (`[data-slot="xds-modal-surface"]`) can show a reply timeline. posts in it get the same handling as on the timeline. needs a check logged in.
-- `/mediaviewer`: confirm in a logged-in browser that it only shows videos.
-- logged-in markup (timelines, the media tab, the carousel) couldn't be fetched from the test machine. the fixture follows cpft's selectors and has to be checked in the real browser (checklist in the pr).
+- none from the logged-in check. the daily check (see [design doc](design/2026-11-29-low-maintenance-design.md)) watches for x or cpft changes.
