@@ -23,5 +23,6 @@ the script should keep working when x changes its page, and the maintainer shoul
 
 - runs every morning (europe/berlin) as a scheduled cloud task, outside the repo; no repo code. weekly at first, daily since 10 dec 2026 so breakage shows up within a day.
 - checks: x.com still serves the new client's signals (entry script, `<html data-app-version>`) and its stylesheet still has `TwitterChirp`, the dark/light theme rules and the `--x-*` tokens the script uses; the embed service still answers; greasy fork feedback and github issues/prs of the last day, and whether greasy fork's version matches `@version`; new cpft `xweb:` commits about media, viewers, theme, font or detection; whether cpft's immersive viewer (`/mediaviewer`) still looks video-only.
+- shared with the sibling scripts xsave and xembed: the same github and greasy fork checks for both, plus xembed's embed domains (each preset must still return the post preview to discord's crawler).
 - reports only when something is off; silent otherwise.
 - read-only: never pushes, merges or edits anything.
