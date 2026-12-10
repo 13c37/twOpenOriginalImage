@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.49
+// @version         0.1.50
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -6485,7 +6485,22 @@ async function init_gm_menu() {
 
     await initPromise;
     
-    GM.registerMenuCommand( messages.SETTINGS, () => GM_config.open() );
+    // shared with the maintainer's other userscripts (xsave): opening one settings panel closes the others
+    var settings_open_event = '13c37:settings-open',
+        announcing = false;
+    
+    d.addEventListener( settings_open_event, () => {
+        if ( ( ! announcing ) && GM_config.isOpen ) {
+            GM_config.close();
+        }
+    } );
+    
+    GM.registerMenuCommand( messages.SETTINGS, () => {
+        announcing = true;
+        d.dispatchEvent( new CustomEvent( settings_open_event ) );
+        announcing = false;
+        GM_config.open();
+    } );
     
     Object.assign( user_options, get_config_value_map() );
     

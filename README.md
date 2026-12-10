@@ -43,6 +43,9 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.50
+- settings: opening the settings of [xsave](https://github.com/13c37/xsave) closes these and vice versa, so the two windows never stack.
+
 ### 0.1.49
 - fixed: after dragging a carousel the photo now settles centred like x does, so x's back/next buttons step exactly one photo.
 - new layout: the keyboard-shortcut help (<kbd>?</kbd>) lists <kbd>v</kbd> again.
