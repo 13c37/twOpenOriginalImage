@@ -55,5 +55,5 @@ maintainer: violentmonkey on helium (chromium, windows), 1440p at 125 % and 1080
 - [xsave](https://github.com/13c37/xsave) is the sibling userscript (one download button per post). users often run both, so neither may break the other.
 - the two talk through one document event, `13c37:settings-open`: opening one settings panel closes the other. the name is a contract: change it in both scripts in the same release, never in one.
 - x markup changes usually hit both scripts. after fixing a selector or layout check here, check whether xsave needs the same fix.
-- both repos follow one shape: readme sections (install, usage, troubleshooting, changelog, credits, license), contributing sections, `tests.yml` and `release.yml`. change shared conventions in both repos together.
+- both repos follow one shape: readme sections (install, usage, troubleshooting, changelog, credits, license), contributing sections, `tests.yml` and `release.yml`, and the github settings (description style, greasy fork as homepage, topics, the "protect main" ruleset). change shared conventions in both repos together.
 - [docs/x-new-ui-notes.md](docs/x-new-ui-notes.md) is the shared reference on x's layouts for both scripts; findings from xsave work go there too.
