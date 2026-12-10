@@ -43,6 +43,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.49
+- fixed: after dragging a carousel the photo now settles centred like x does, so x's back/next buttons step exactly one photo.
+- new layout: the keyboard-shortcut help (<kbd>?</kbd>) lists <kbd>v</kbd> again.
+
 ### 0.1.48
 - new layout: drag a multi-photo carousel with the mouse to flip through it. it settles on the nearest photo; a plain click still opens the viewer. toggle under *click actions* → *drag photo carousels with the mouse*.
 
