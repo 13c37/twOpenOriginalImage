@@ -43,3 +43,10 @@ x serves the old react native client (`#react-root`, `data-testid`) or the new o
 ### testing setup
 
 maintainer: violentmonkey on helium (chromium, windows), 1440p at 125 % and 1080p, dark and light themes.
+
+### related
+
+- [xsave](https://github.com/13c37/xsave) is the sibling userscript (one download button per post). users often run both, so neither may break the other.
+- the two talk through one document event, `13c37:settings-open`: opening one settings panel closes the other. the name is a contract: change it in both scripts in the same release, never in one.
+- x markup changes usually hit both scripts. after fixing a selector or layout check here, check whether xsave needs the same fix.
+- [docs/x-new-ui-notes.md](docs/x-new-ui-notes.md) is the shared reference on x's layouts for both scripts; findings from xsave work go there too.

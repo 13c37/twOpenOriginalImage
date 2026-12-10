@@ -1,6 +1,6 @@
 # x's new web ui: notes
 
-research for keeping twOpenOriginalImage working on x's redesigned web client (rolled out since november 2026) and the old one. reference project: [control panel for twitter](https://github.com/insin/control-panel-for-twitter) (cpft, mit, by jonny buchanan), read at commit [`099e7e3`](https://github.com/insin/control-panel-for-twitter/tree/099e7e368a6683b4dc80a687de77e7bca3a3bb85) (27 nov 2026, release v4.99.5). checked 28 nov 2026.
+research for keeping twOpenOriginalImage (and its sibling [xsave](https://github.com/13c37/xsave)) working on x's redesigned web client (rolled out since november 2026) and the old one. reference project: [control panel for twitter](https://github.com/insin/control-panel-for-twitter) (cpft, mit, by jonny buchanan), read at commit [`099e7e3`](https://github.com/insin/control-panel-for-twitter/tree/099e7e368a6683b4dc80a687de77e7bca3a3bb85) (27 nov 2026, release v4.99.5). checked 28 nov 2026.
 
 links to `script.js` point at that commit.
 
