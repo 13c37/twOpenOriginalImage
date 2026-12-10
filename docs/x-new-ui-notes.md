@@ -70,8 +70,15 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
 - x's `scroll-snap-type` / `scroll-behavior` are switched off inline while dragging and restored after, so snap doesn't fight the drag.
 - setting `CAROUSEL_DRAG` (on by default) under *click actions*.
 
+## immersive viewer (`/status/<id>/mediaviewer`)
+
+- added by x in december 2026; cpft calls it `ImmersiveMediaViewer` ([`53d5315`](https://github.com/insin/control-panel-for-twitter/commit/53d5315), [`c2213ed`](https://github.com/insin/control-panel-for-twitter/commit/c2213ed)). it is a vertical, snap-scrolling **video** feed: `[data-immersive-viewer] .snap-y`, info in `[data-testid^="immersive-tweet-ui-content-container"]`, paging with arrows, page up/down and `j`/`k`.
+- photos still open in the normal media viewer at `/photo/N`, which the script handles.
+- no conflict found (checked against cpft v4.99.8, 10 dec 2026): our keypress blocking only runs while our own overlay is open, `j`/`k` are not ours, and the photo-link fallback only reacts to `/photo/` links. nothing to change unless a logged-in check shows photos in this feed.
+
 ## open points
 
 - x's own media viewer (`[data-slot="xds-modal-surface"]`) can show a reply timeline. posts in it get the same handling as on the timeline. needs a check logged in.
 - the keyboard-shortcut help on the new ui hasn't been looked at.
+- `/mediaviewer`: confirm in a logged-in browser that it only shows videos.
 - logged-in markup (timelines, the media tab, the carousel) couldn't be fetched from the test machine. the fixture follows cpft's selectors and has to be checked in the real browser (checklist in the pr).
