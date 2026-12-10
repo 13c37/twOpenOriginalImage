@@ -1,6 +1,6 @@
 # x's new web ui: notes
 
-research for keeping twOpenOriginalImage (and its sibling [xsave](https://github.com/13c37/xsave)) working on x's redesigned web client (rolled out since november 2026) and the old one. reference project: [control panel for twitter](https://github.com/insin/control-panel-for-twitter) (cpft, mit, by jonny buchanan), read at commit [`099e7e3`](https://github.com/insin/control-panel-for-twitter/tree/099e7e368a6683b4dc80a687de77e7bca3a3bb85) (27 nov 2026, release v4.99.5). checked 28 nov 2026.
+research for keeping twOpenOriginalImage (and its siblings [xsave](https://github.com/13c37/xsave) and [xembed](https://github.com/13c37/xembed)) working on x's redesigned web client (rolled out since november 2026) and the old one. reference project: [control panel for twitter](https://github.com/insin/control-panel-for-twitter) (cpft, mit, by jonny buchanan), read at commit [`099e7e3`](https://github.com/insin/control-panel-for-twitter/tree/099e7e368a6683b4dc80a687de77e7bca3a3bb85) (27 nov 2026, release v4.99.5). checked 28 nov 2026.
 
 links to `script.js` point at that commit.
 
@@ -88,6 +88,14 @@ checked on x.com logged in (new layout, 1600 px wide) against what the script an
 - x's media viewer: `[data-base-ui-portal] [role=dialog][data-slot="xds-modal-surface"]`, `aria-label="Media Viewer"`. on wide screens it has a reply panel: the opened post in `[data-navigation-stop][tabindex="-1"]:has(> article)`, replies in `[data-href]:has(> article)` with normal photo links, the same structure as the status page. below about 1000 px there is no reply panel.
 - profile `/media` now shows only videos (tabs: posts, replies, reposts, videos). the photo grid lives in search → media: `li > a > a[href*="/photo/"] > img`, no `article`; clicks there should reach the viewer through the photo-link fallback (not tried, see below).
 - not covered: the script itself wasn't running in that browser (no userscript manager there), so this checks markup, not behaviour. the maintainer's check in helium with violentmonkey still applies to code changes.
+
+## share menu (xembed, 10 dec 2026)
+
+checked on x.com logged in (new layout) while building xembed:
+- share is `button[data-engagement-action="share"]`, a base-ui menu trigger. its menu is portalled to `<body>` as `[role=menu][aria-labelledby=<share button id>]`, so the menu leads back to its post.
+- copy link is the `[role=menuitem]` holding `svg[data-icon="icon-link"]`, whatever the ui language. x copies with `navigator.clipboard.writeText` and shows its own toast.
+- the post wrapper `[role=link][data-href="/user/status/id"]` is what gets focus with `j` / `k`.
+- old layout: share is the bar's `button[aria-haspopup=menu]` that isn't repost; its menu opens in `#layers` with no link back to the button, and items are found by label only. not checked live; covered by xembed's fixtures.
 
 ## open points
 
