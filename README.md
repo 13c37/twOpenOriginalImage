@@ -29,6 +29,8 @@ click any photo in a post (or enable the icon button under *post button* in sett
 | one image per page | <kbd>alt</kbd> + click |
 | download selected image | <kbd>shift</kbd> + click |
 
+on the new layout you can also drag a photo carousel with the mouse to flip through it.
+
 in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>c</kbd> copy · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close.
 
 settings: userscript manager menu → **settings**. theme (dark / light / auto, which follows x) is under *general*.
@@ -40,6 +42,9 @@ settings: userscript manager menu → **settings**. theme (dark / light / auto, 
 open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the post url and your browser + userscript manager.
 
 ## changelog
+
+### 0.1.48
+- new layout: drag a multi-photo carousel with the mouse to flip through it. it settles on the nearest photo; a plain click still opens the viewer. toggle under *click actions* → *drag photo carousels with the mouse*.
 
 ### 0.1.47
 - the <kbd>c</kbd> result stands out: `[c]copied` in the accent colour, `[c]copy failed` in red, for 1.5 s.

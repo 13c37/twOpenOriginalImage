@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.47
+// @version         0.1.48
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -129,6 +129,7 @@ var OPTIONS = {
 ,   SHOW_IN_TIMELINE : true // true: タイムラインで動作
 ,   DISPLAY_OVERLAY : true // true: 全ての画像を同一ページで開く際に(別タブで開かず)タイムライン上にオーバーレイする
 ,   OVERRIDE_CLICK_EVENT : true // true: ツイート中の画像クリックで原寸画像を開く
+,   CAROUSEL_DRAG : true // true: new x layout, drag a multi-photo carousel with the mouse to flip photos
 ,   DISPLAY_ORIGINAL_BUTTONS : false // true: [原寸画像]ボタンを表示 (default off: click the photo instead)
 ,   DOWNLOAD_HELPER_SCRIPT_IS_VALID : true // true: ダウンロードヘルパー機能有効
 ,   DOWNLOAD_ZIP_IS_VALID : true // true: ZIPダウンロード有効
@@ -5056,6 +5057,96 @@ function initialize( user_options ) {
     } // end of start_photo_link_fallback()
     
     
+    function start_carousel_drag() {
+        // new x layout: drag a multi-photo carousel with the mouse to flip through it (touch already swipes).
+        // a move of DRAG_THRESHOLD px or less is a click and still opens the viewer; a real drag swallows the click.
+        // delegated listeners on the document, no observer.
+        const
+            CAROUSEL_SCROLLER_SELECTOR = ':is([class~="group/carousel"], [class~="group/slides"]) .overflow-x-auto',
+            DRAG_THRESHOLD = 6,
+            FLIP_THRESHOLD = 40; // a drag this far always moves at least one photo
+        
+        d.addEventListener( 'mousedown', function ( event ) {
+            if ( ( ! OPTIONS.CAROUSEL_DRAG ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
+                return;
+            }
+            const
+                target = event.target,
+                scroller = ( target && target.closest ) ? target.closest( CAROUSEL_SCROLLER_SELECTOR ) : null;
+            
+            if ( ( ! scroller ) || ( scroller.scrollWidth <= scroller.clientWidth + 1 ) ) {
+                return;
+            }
+            event.preventDefault(); // no native link/image drag, no text selection
+            
+            const
+                start_x = event.clientX,
+                start_scroll = scroller.scrollLeft,
+                saved_style = { snap : scroller.style.scrollSnapType, behavior : scroller.style.scrollBehavior },
+                slide_positions = () => {
+                    const scroller_left = scroller.getBoundingClientRect().left - scroller.scrollLeft;
+                    return Array.from( scroller.children ).map( slide => slide.getBoundingClientRect().left - scroller_left );
+                },
+                nearest_index = ( positions, x ) => positions.reduce( ( best, pos, index ) => ( Math.abs( pos - x ) < Math.abs( positions[ best ] - x ) ) ? index : best, 0 );
+            
+            let dragging = false;
+            
+            function on_move( event ) {
+                const dx = event.clientX - start_x;
+                
+                if ( ( ! dragging ) && ( Math.abs( dx ) <= DRAG_THRESHOLD ) ) {
+                    return;
+                }
+                if ( ! dragging ) {
+                    dragging = true;
+                    // x may snap and smooth-scroll the carousel: both fight a 1:1 drag
+                    scroller.style.scrollSnapType = 'none';
+                    scroller.style.scrollBehavior = 'auto';
+                    d.documentElement.classList.add( SCRIPT_NAME + '_carousel_dragging' );
+                }
+                scroller.scrollLeft = start_scroll - dx;
+            } // end of on_move()
+            
+            function on_up( event ) {
+                w.removeEventListener( 'mousemove', on_move, true );
+                w.removeEventListener( 'mouseup', on_up, true );
+                
+                if ( ! dragging ) {
+                    return;
+                }
+                d.documentElement.classList.remove( SCRIPT_NAME + '_carousel_dragging' );
+                
+                // the click that ends a drag is not a photo click
+                const swallow_click = ( event ) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.stopImmediatePropagation();
+                };
+                w.addEventListener( 'click', swallow_click, { capture : true, once : true } );
+                setTimeout( () => w.removeEventListener( 'click', swallow_click, true ), 0 );
+                
+                const
+                    dx = event.clientX - start_x,
+                    positions = slide_positions();
+                
+                let index = nearest_index( positions, scroller.scrollLeft );
+                
+                if ( ( index == nearest_index( positions, start_scroll ) ) && ( FLIP_THRESHOLD < Math.abs( dx ) ) ) {
+                    index = Math.min( Math.max( index + ( ( dx < 0 ) ? 1 : -1 ), 0 ), positions.length - 1 );
+                }
+                scroller.style.scrollBehavior = saved_style.behavior;
+                scroller.scrollTo( { left : positions[ index ] || 0, behavior : 'smooth' } );
+                setTimeout( () => {
+                    scroller.style.scrollSnapType = saved_style.snap;
+                }, 400 );
+            } // end of on_up()
+            
+            w.addEventListener( 'mousemove', on_move, true );
+            w.addEventListener( 'mouseup', on_up, true );
+        }, true );
+    } // end of start_carousel_drag()
+    
+    
     function start_key_observer() {
         function is_valid( active_element ) {
             // no shortcuts while typing: any editable text, search box, text field or drop-down
@@ -5194,6 +5285,8 @@ function initialize( user_options ) {
             css_rule_lines.push( night_header + '{background:var(--x-bg-primary, #000) !important; color:var(--x-fg-primary, #fff) !important; border-bottom-color:var(--x-border-normal, #2f3336) !important;}' );
             css_rule_lines.push( header_selector + ' .help-item:hover, ' + header_selector + ' .' + SCRIPT_NAME + '_close_overlay:hover{color:var(--x-fg-brand, rgb(29, 155, 240)) !important;}' );
         }
+        // while dragging a carousel (new layout)
+        css_rule_lines.push( 'html.' + SCRIPT_NAME + '_carousel_dragging, html.' + SCRIPT_NAME + '_carousel_dragging *{cursor:grabbing !important; user-select:none !important;}' );
         // [c]copied / [c]copy failed: accent / red for the 1.5 s the result shows (after the hover rules, so it wins)
         css_rule_lines.push( header_selector + ' .help-copy[data-result="done"]{color:' + ( is_new_x_client() ? 'var(--x-fg-brand, rgb(29, 155, 240))' : 'rgb(29, 155, 240)' ) + ' !important;}' );
         css_rule_lines.push( header_selector + ' .help-copy[data-result="failed"]{color:rgb(244, 33, 46) !important;}' );
@@ -5227,6 +5320,10 @@ function initialize( user_options ) {
         
         // photo links the normal path didn't wire up (e.g. after x changed its page)
         start_photo_link_fallback();
+        
+        if ( is_new_x_client() ) {
+            start_carousel_drag();
+        }
         
         // マウスの監視開始
         
@@ -5423,6 +5520,7 @@ async function init_gm_menu() {
         "DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT": "Shift + クリック",
         "DISPLAY_OVERLAY": "オーバーレイで開く（同じタブ）",
         "OVERRIDE_CLICK_EVENT": "画像クリックで原寸画像を開く",
+        "CAROUSEL_DRAG": "マウスで写真カルーセルをドラッグ (新レイアウト)",
         "SWAP_IMAGE_URL": "タイムラインの画像を原寸で読み込む（通信量増）",
         "DISPLAY_ORIGINAL_BUTTONS": "ツイートにボタンを表示",
         "BUTTON_TEXT_HEADER": "ラベル（空欄でアイコンのみ）",
@@ -5444,6 +5542,7 @@ async function init_gm_menu() {
         "DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT": "Shift + click",
         "DISPLAY_OVERLAY": "Open in overlay (same tab)",
         "OVERRIDE_CLICK_EVENT": "Clicking a photo opens the original",
+        "CAROUSEL_DRAG": "Drag photo carousels with the mouse (new layout)",
         "SWAP_IMAGE_URL": "Load timeline photos in original size (more data)",
         "DISPLAY_ORIGINAL_BUTTONS": "Show button on posts",
         "BUTTON_TEXT_HEADER": "Label (empty = icon only)",
@@ -5518,6 +5617,11 @@ async function init_gm_menu() {
                 type : 'checkbox',
                 default : OPTIONS.OVERRIDE_CLICK_EVENT,
                 section : messages.SEC_CLICK,
+            },
+            CAROUSEL_DRAG : {
+                label : messages.CAROUSEL_DRAG,
+                type : 'checkbox',
+                default : OPTIONS.CAROUSEL_DRAG,
             },
             DEFAULT_ACTION_ON_CLICK_EVENT : {
                 label : messages.DEFAULT_ACTION_ON_CLICK_EVENT,
