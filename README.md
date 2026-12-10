@@ -15,7 +15,8 @@ open and save images from x (twitter) in original size (`name=orig`). works on p
 ## install
 
 1. install a userscript manager: [violentmonkey](https://violentmonkey.github.io/), [tampermonkey](https://www.tampermonkey.net/) or [scriptcat](https://docs.scriptcat.org/en/).
-2. install the script from **[greasy fork](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)** or from the [latest github release](https://github.com/13c37/twOpenOriginalImage/releases/latest/download/twOpenOriginalImage.user.js), published automatically for every version ([all releases](https://github.com/13c37/twOpenOriginalImage/releases)).
+2. chrome / edge only: open `chrome://extensions` (or `edge://extensions`), open your manager's **details** and enable **allow user scripts** (on older versions: turn on **developer mode** instead). without this, manifest v3 browsers don't run userscripts.
+3. install the script from **[greasy fork](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)** or from the [latest github release](https://github.com/13c37/twOpenOriginalImage/releases/latest/download/twOpenOriginalImage.user.js), published automatically for every version ([all releases](https://github.com/13c37/twOpenOriginalImage/releases)).
 
 updates arrive automatically through your userscript manager.
 
@@ -37,7 +38,7 @@ settings: userscript manager menu → **settings**. theme (dark / light / auto, 
 
 <img src="docs/settings.png" alt="settings window" width="720">
 
-## bugs
+## troubleshooting
 
 open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the post url and your browser + userscript manager.
 
