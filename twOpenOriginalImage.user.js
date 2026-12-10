@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.50
+// @version         0.1.51
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -129,7 +129,7 @@ var OPTIONS = {
 ,   SHOW_IN_TIMELINE : true // true: タイムラインで動作
 ,   DISPLAY_OVERLAY : true // true: 全ての画像を同一ページで開く際に(別タブで開かず)タイムライン上にオーバーレイする
 ,   OVERRIDE_CLICK_EVENT : true // true: ツイート中の画像クリックで原寸画像を開く
-,   CAROUSEL_DRAG : true // true: new x layout, drag a multi-photo carousel with the mouse to flip photos
+,   CAROUSEL_DRAG : true // true: new x layout, drag a multi-photo carousel with the mouse like scrolling a page
 ,   DISPLAY_ORIGINAL_BUTTONS : false // true: [原寸画像]ボタンを表示 (default off: click the photo instead)
 ,   DOWNLOAD_HELPER_SCRIPT_IS_VALID : true // true: ダウンロードヘルパー機能有効
 ,   DOWNLOAD_ZIP_IS_VALID : true // true: ZIPダウンロード有効
@@ -5091,15 +5091,23 @@ function initialize( user_options ) {
     
     
     function start_carousel_drag() {
-        // new x layout: drag a multi-photo carousel with the mouse to flip through it (touch already swipes).
+        // new x layout: drag a multi-photo carousel with the mouse like scrolling a page (touch already swipes).
+        // the carousel follows the mouse 1:1 and stays where it is let go; a fling glides on and slows down.
         // a move of DRAG_THRESHOLD px or less is a click and still opens the viewer; a real drag swallows the click.
         // delegated listeners on the document, no observer.
         const
             CAROUSEL_SCROLLER_SELECTOR = ':is([class~="group/carousel"], [class~="group/slides"]) .overflow-x-auto',
             DRAG_THRESHOLD = 6,
-            FLIP_THRESHOLD = 40; // a drag this far always moves at least one photo
+            VELOCITY_WINDOW = 80, // ms of mouse movement that set the fling speed
+            MAX_VELOCITY = 4, // px per ms
+            FRICTION = 0.92; // speed kept per 16 ms frame
+        
+        let stop_glide = null;
         
         d.addEventListener( 'mousedown', function ( event ) {
+            if ( stop_glide ) {
+                stop_glide();
+            }
             if ( ( ! OPTIONS.CAROUSEL_DRAG ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
                 return;
             }
@@ -5115,35 +5123,7 @@ function initialize( user_options ) {
             const
                 start_x = event.clientX,
                 start_scroll = scroller.scrollLeft,
-                saved_style = { snap : scroller.style.scrollSnapType, behavior : scroller.style.scrollBehavior },
-                is_rtl = getComputedStyle( scroller ).direction == 'rtl',
-                // how far to scroll so a slide sits where x's own prev/next buttons put it:
-                // aligned by the slide's snap class (snap-center / snap-end / start) inside the scroll-padding box.
-                // same math as x's carousel, so x's buttons keep working after a drag.
-                align_offsets = () => {
-                    const
-                        rect = scroller.getBoundingClientRect(),
-                        style = getComputedStyle( scroller ),
-                        box_left = rect.left + ( parseFloat( style.scrollPaddingLeft ) || 0 ),
-                        box_right = rect.right - ( parseFloat( style.scrollPaddingRight ) || 0 );
-                    
-                    return Array.from( scroller.children ).map( ( slide ) => {
-                        const r = slide.getBoundingClientRect();
-                        
-                        if ( r.width === 0 ) {
-                            return null;
-                        }
-                        if ( slide.classList.contains( 'snap-center' ) ) {
-                            return ( r.left + r.width / 2 ) - ( box_left + box_right ) / 2;
-                        }
-                        if ( slide.classList.contains( 'snap-end' ) ) {
-                            return is_rtl ? ( r.left - box_left ) : ( r.right - box_right );
-                        }
-                        return is_rtl ? ( r.right - box_right ) : ( r.left - box_left );
-                    } );
-                },
-                nearest_index = ( offsets ) => offsets.reduce( ( best, offset, index ) => ( ( offset !== null ) && ( ( best < 0 ) || ( Math.abs( offset ) < Math.abs( offsets[ best ] ) ) ) ) ? index : best, -1 ),
-                start_index = nearest_index( align_offsets() );
+                samples = [];
             
             let dragging = false;
             
@@ -5155,12 +5135,17 @@ function initialize( user_options ) {
                 }
                 if ( ! dragging ) {
                     dragging = true;
-                    // x may snap and smooth-scroll the carousel: both fight a 1:1 drag
+                    // x's scroll snap would pull the carousel back to a photo, smooth scrolling would lag behind the mouse.
+                    // snap stays off afterwards, so the carousel keeps the position it was dragged to.
                     scroller.style.scrollSnapType = 'none';
                     scroller.style.scrollBehavior = 'auto';
                     d.documentElement.classList.add( SCRIPT_NAME + '_carousel_dragging' );
                 }
                 scroller.scrollLeft = start_scroll - dx;
+                samples.push( [ event.timeStamp, event.clientX ] );
+                while ( ( 2 < samples.length ) && ( VELOCITY_WINDOW < event.timeStamp - samples[ 0 ][ 0 ] ) ) {
+                    samples.shift();
+                }
             } // end of on_move()
             
             function on_up( event ) {
@@ -5181,34 +5166,49 @@ function initialize( user_options ) {
                 w.addEventListener( 'click', swallow_click, { capture : true, once : true } );
                 setTimeout( () => w.removeEventListener( 'click', swallow_click, true ), 0 );
                 
+                // fling: glide on with the speed of the last moves, unless the mouse rested before it was let go
                 const
-                    dx = event.clientX - start_x,
-                    offsets = align_offsets(),
-                    step = ( ( dx < 0 ) != is_rtl ) ? 1 : -1; // dragging left shows the next photo (ltr)
+                    first = samples[ 0 ],
+                    last = samples[ samples.length - 1 ];
                 
-                let index = nearest_index( offsets );
+                if ( ( ! first ) || ( first === last ) || ( VELOCITY_WINDOW < event.timeStamp - last[ 0 ] ) ) {
+                    return;
+                }
+                let velocity = Math.max( -MAX_VELOCITY, Math.min( MAX_VELOCITY, ( last[ 1 ] - first[ 1 ] ) / Math.max( 1, last[ 0 ] - first[ 0 ] ) ) ),
+                    previous_time = null,
+                    frame = 0;
                 
-                if ( ( index == start_index ) && ( FLIP_THRESHOLD < Math.abs( dx ) ) ) {
-                    let next = index + step;
-                    while ( ( 0 <= next ) && ( next < offsets.length ) && ( offsets[ next ] === null ) ) {
-                        next += step;
+                const glide = ( time ) => {
+                    if ( previous_time !== null ) {
+                        const dt = Math.min( 50, time - previous_time );
+                        
+                        scroller.scrollLeft -= velocity * dt;
+                        velocity *= Math.pow( FRICTION, dt / 16 );
                     }
-                    if ( ( 0 <= next ) && ( next < offsets.length ) ) {
-                        index = next;
+                    previous_time = time;
+                    if ( Math.abs( velocity ) < 0.02 ) {
+                        stop_glide = null;
+                        return;
                     }
-                }
-                scroller.style.scrollBehavior = saved_style.behavior;
-                if ( 0 <= index ) {
-                    scroller.scrollBy( { left : offsets[ index ], behavior : 'smooth' } );
-                }
-                setTimeout( () => {
-                    scroller.style.scrollSnapType = saved_style.snap;
-                }, 400 );
+                    frame = w.requestAnimationFrame( glide );
+                };
+                stop_glide = () => {
+                    w.cancelAnimationFrame( frame );
+                    stop_glide = null;
+                };
+                frame = w.requestAnimationFrame( glide );
             } // end of on_up()
             
             w.addEventListener( 'mousemove', on_move, true );
             w.addEventListener( 'mouseup', on_up, true );
         }, true );
+        
+        // a wheel or trackpad scroll takes over from a glide
+        d.addEventListener( 'wheel', () => {
+            if ( stop_glide ) {
+                stop_glide();
+            }
+        }, { capture : true, passive : true } );
     } // end of start_carousel_drag()
     
     
@@ -5636,7 +5636,7 @@ async function init_gm_menu() {
     GM_config.init( {
         id : config_id,
         title : `${messages.ext_title} version ${GM_info.script.version}`,
-        frameStyle : 'position: fixed; inset: 0; top: 0; left: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: none; display: none; opacity: 0; z-index: 99999; background: transparent; color-scheme: normal; transition: background-color .2s ease;',
+        frameStyle : 'position: fixed; inset: 0; top: 0; left: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: none; display: none; opacity: 0; z-index: 99999; background: transparent; color-scheme: light; transition: background-color .2s ease;',
         fields : {
             OPERATION : {
                 label : messages.OPERATION,
@@ -5803,7 +5803,10 @@ async function init_gm_menu() {
                         
                         body.dataset.theme = dark ? 'dark' : 'light';
                         body.classList.toggle( 'tooi-translucent', translucent_field.node ? translucent_field.node.checked : !! GM_config.get( 'UI_TRANSLUCENT' ) );
-                        frame.style.backgroundColor = dark ? 'rgba(0, 0, 0, 0.6)' : 'rgba(15, 20, 30, 0.35)';
+                        frame.style.backgroundColor = 'rgba(91, 112, 131, 0.4)'; // x's own modal mask, same as xsave
+                        // the frame and its page must share one colour scheme, or the browser paints the frame opaque
+                        // (white over the whole page when x declares a dark scheme)
+                        frame.style.colorScheme = frame_doc.documentElement.style.colorScheme = dark ? 'dark' : 'light';
                         theme_button.replaceChildren( ( theme_icons[ theme ] || theme_icons.auto )() );
                         theme_button.title = `${messages.UI_THEME}: ${theme_labels[ theme ] || theme}`;
                     };
@@ -6043,6 +6046,7 @@ async function init_gm_menu() {
         css : `
             html {
                 height: 100%;
+                color-scheme: light;
                 background: transparent !important;
             }
 
