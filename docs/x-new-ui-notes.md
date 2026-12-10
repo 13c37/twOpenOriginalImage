@@ -91,4 +91,4 @@ checked on x.com logged in (new layout, 1600 px wide) against what the script an
 
 ## open points
 
-- none from the logged-in check. the daily check (see [design doc](design/2026-11-29-low-maintenance-design.md)) watches for x or cpft changes.
+- none from the logged-in check. the daily check (see [design doc](low-maintenance.md)) watches for x or cpft changes.

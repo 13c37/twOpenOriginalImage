@@ -1,6 +1,6 @@
 # twOpenOriginalImage
 
-[![greasy fork version](https://img.shields.io/greasyfork/v/606352?label=Greasy%20Fork)](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)
+[![greasy fork version](https://img.shields.io/greasyfork/v/606352?label=greasy%20fork)](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/606352?label=installs)](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
