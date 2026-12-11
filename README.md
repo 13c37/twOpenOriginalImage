@@ -6,9 +6,7 @@
 
 open and save images from x (twitter) in original size (`name=orig`). works on posts with up to 20 photos, on the new twitter / x layout (2026 redesign) and the old one.
 
-![demo: open a photo, step through a post, download, switch to original size](docs/demo.webp)
-
-<sub>demo recorded on the old layout; the viewer looks the same on the new one. demo artwork: [@shockyoupan](https://x.com/shockyoupan), [@hex_termina](https://x.com/hex_termina).</sub>
+![demo: click a photo, step through the post with j, close with esc](docs/demo.webp)
 
 **actively maintained.** continuation of furyu's *twitter 原寸びゅー* (twOpenOriginalImage), which was discontinued at 0.1.16.
 
