@@ -29,7 +29,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - every release: bump `@version` in the userscript header and add a readme changelog entry `### <version>` in the same commit.
 - github releases are automatic (`.github/workflows/release.yml`): never create tags or releases by hand. a bump without a changelog entry fails the workflow.
 - changelog: only user-facing changes, short. no internal refactors.
-- update `GREASYFORK.md` when user-facing text changes. greasy fork (script 606352) syncs automatically from the raw github file after a push.
+- update `GREASYFORK.md` when user-facing text changes. greasy fork (script 606352) syncs automatically from the raw github file after a push. the push webhook syncs both files on every push to `main`, so a change to `GREASYFORK.md` alone needs no version bump.
 - keep the mit licence and credit furyu (original author) and coxxs (0.1.17–0.1.22). credit control panel for twitter (mit) where its ideas or code are used.
 
 ### ui rules
