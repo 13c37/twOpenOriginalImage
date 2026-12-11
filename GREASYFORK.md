@@ -24,7 +24,7 @@
 ### related
 - [xsave](https://greasyfork.org/en/scripts/610085-xsave): one download button per post for photos, videos and gifs.
 - [xembed](https://greasyfork.org/en/scripts/610190-xembed): copy post links as embed links (fixupx, fxtwitter, vxtwitter) for discord.
-- [xtweaks](https://github.com/13c37/xtweaks): all three in one script, with a switch each.
+- [xtweaks](https://greasyfork.org/en/scripts/610378-xtweaks): all three in one script, with a switch each.
 
 the settings panels close each other.
 
