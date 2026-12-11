@@ -41,10 +41,6 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - all settings on one screen.
 - keep it fast: one scoped `MutationObserver` for page scans (plus one on `<html data-theme>` while settings are open), cheap checks, no polling.
 
-### demo
-
-`docs/demo.webp` is recorded by [`demo/record.py`](https://github.com/13c37/xtweaks/blob/main/demo/record.py) in xtweaks: the real script on a made-up post, with the same stage, size and pace as the demos of the other three repos. when the visible ui changes, re-record it there (`python demo/record.py twOpenOriginalImage`) instead of swapping in a screen recording, so the four demos stay one set.
-
 ### x's two layouts
 
 x serves the old react native client (`#react-root`, `data-testid`) or the new one (`<html data-app-version>`, entry script `abs.twimg.com/x-web/x-web/entry-client*.js`, no `data-testid`). both must keep working. notes and selectors: [docs/x-new-ui-notes.md](docs/x-new-ui-notes.md).
