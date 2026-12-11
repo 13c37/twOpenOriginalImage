@@ -20,6 +20,8 @@ open and save images from x (twitter) in original size (`name=orig`). works on p
 
 updates arrive automatically through your userscript manager.
 
+want embed links and the download button too? [xtweaks](https://github.com/13c37/xtweaks) has xembed, xsave and twOpenOriginalImage in one script, with a switch each. if both are installed, xtweaks leaves the photo viewer to twOpenOriginalImage, so nothing runs twice.
+
 ## usage
 
 click any photo in a post (or enable the icon button under *post button* in settings):
