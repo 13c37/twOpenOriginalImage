@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.53
+
+- new layout: quick repeated flicks on a photo carousel no longer stutter. a press on a gliding carousel grabs it at once, a new flick adds to its speed, and a click on it just stops it.
+
 ### 0.1.52
 
 - settings: "reset to defaults" is red, so it stands apart from save and close
