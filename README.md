@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.52
+
+- settings: "reset to defaults" is red, so it stands apart from save and close
+
 ### 0.1.51
 - new layout: dragging a photo carousel now works like scrolling a page. it stays where you let go instead of snapping to a photo, and a quick fling glides on. a plain click still opens the viewer.
 - fixed: the settings window no longer covers x with a white sheet. the page now shows through x's own modal mask, the same as in [xsave](https://github.com/13c37/xsave).

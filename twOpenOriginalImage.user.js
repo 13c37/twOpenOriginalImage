@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.51
+// @version         0.1.52
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -6407,13 +6407,14 @@ async function init_gm_menu() {
 
             #${config_id} .reset,
             #${config_id} .reset a {
-                color: var(--muted);
+                color: var(--danger);
                 font-size: 13px;
                 text-decoration: none;
             }
 
-            #${config_id} .reset:hover {
-                color: var(--danger);
+            #${config_id} .reset:hover,
+            #${config_id} .reset a:hover {
+                text-decoration: underline;
             }
 
             #${config_id} .saveclose_buttons {
