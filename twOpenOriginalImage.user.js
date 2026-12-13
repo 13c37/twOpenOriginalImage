@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.54
+// @version         0.1.55
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -5092,7 +5092,9 @@ function initialize( user_options ) {
     
     function start_carousel_drag() {
         // new x layout: drag a multi-photo carousel with the mouse like scrolling a page (touch already swipes).
-        // the carousel follows the mouse 1:1 and stays where it is let go; a fling glides on and slows down.
+        // the carousel follows the mouse 1:1; a fling glides on and slows down, then it eases to the nearest photo
+        // (x's own scroll snap decides where that is; without snap it stays where it stopped).
+        // with prefers-reduced-motion there is no glide and no easing: it snaps at once.
         // a move of DRAG_THRESHOLD px or less is a click and still opens the viewer; a real drag swallows the click.
         // a press on a gliding carousel grabs it at once (no threshold, no click), and a new fling adds to the old speed,
         // so quick repeated flicks keep it moving instead of stopping and jumping on every press.
@@ -5102,22 +5104,65 @@ function initialize( user_options ) {
             DRAG_THRESHOLD = 6,
             VELOCITY_WINDOW = 80, // ms of mouse movement that set the fling speed
             MAX_VELOCITY = 4, // px per ms
-            FRICTION = 0.92; // speed kept per 16 ms frame
+            FRICTION = 0.92, // speed kept per 16 ms frame
+            SETTLE_MS = 250; // ease to the nearest photo
 
-        let glide = null; // { scroller, velocity, frame } while a fling glides
+        let glide = null; // { scroller, velocity, frame } while a fling glides or the carousel eases to a photo
 
-        function stop_glide() {
+        function release_scroller( scroller ) {
+            scroller.style.scrollSnapType = '';
+            scroller.style.scrollBehavior = '';
+        } // end of release_scroller()
+
+        function stop_glide( release ) {
             const stopped = glide;
 
             if ( stopped ) {
                 w.cancelAnimationFrame( stopped.frame );
                 glide = null;
+                if ( release ) {
+                    release_scroller( stopped.scroller ); // x's snap takes over again
+                }
             }
             return stopped;
         } // end of stop_glide()
 
+        function settle( scroller ) {
+            // ease to the photo x's scroll snap would pick: hand snap back, read where it lands, go back and animate there
+            const from = scroller.scrollLeft;
+
+            scroller.style.scrollSnapType = '';
+            scroller.style.scrollBehavior = 'auto';
+
+            const to = scroller.scrollLeft;
+
+            if ( ( Math.abs( to - from ) < 1 ) || w.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+                release_scroller( scroller );
+                return;
+            }
+            scroller.scrollLeft = from;
+            scroller.style.scrollSnapType = 'none';
+
+            const
+                current = { scroller, velocity : 0, frame : 0 },
+                start_time = performance.now(),
+                step = ( time ) => {
+                    const t = Math.min( 1, ( time - start_time ) / SETTLE_MS );
+
+                    scroller.scrollLeft = to + ( from - to ) * Math.pow( 1 - t, 3 ); // ease out
+                    if ( 1 <= t ) {
+                        glide = null;
+                        release_scroller( scroller );
+                        return;
+                    }
+                    current.frame = w.requestAnimationFrame( step );
+                };
+            glide = current;
+            current.frame = w.requestAnimationFrame( step );
+        } // end of settle()
+
         d.addEventListener( 'mousedown', function ( event ) {
-            const stopped = stop_glide();
+            const stopped = stop_glide( false );
 
             if ( ( ! OPTIONS.CAROUSEL_DRAG ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
                 return;
@@ -5142,7 +5187,7 @@ function initialize( user_options ) {
             function begin_drag() {
                 dragging = true;
                 // x's scroll snap would pull the carousel back to a photo, smooth scrolling would lag behind the mouse.
-                // snap stays off afterwards, so the carousel keeps the position it was dragged to.
+                // both are off while dragging and gliding; settle() hands them back.
                 scroller.style.scrollSnapType = 'none';
                 scroller.style.scrollBehavior = 'auto';
                 d.documentElement.classList.add( SCRIPT_NAME + '_carousel_dragging' );
@@ -5187,7 +5232,8 @@ function initialize( user_options ) {
                     first = samples[ 0 ],
                     last = samples[ samples.length - 1 ];
 
-                if ( ( first === last ) || ( VELOCITY_WINDOW < event.timeStamp - last[ 0 ] ) ) {
+                if ( ( first === last ) || ( VELOCITY_WINDOW < event.timeStamp - last[ 0 ] ) || w.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+                    settle( scroller );
                     return;
                 }
                 let velocity = ( last[ 1 ] - first[ 1 ] ) / Math.max( 1, last[ 0 ] - first[ 0 ] ),
@@ -5204,12 +5250,18 @@ function initialize( user_options ) {
                     if ( previous_time !== null ) {
                         const dt = Math.min( 50, time - previous_time );
 
+                        const before = scroller.scrollLeft;
+
                         scroller.scrollLeft -= current.velocity * dt;
                         current.velocity *= Math.pow( FRICTION, dt / 16 );
+                        if ( scroller.scrollLeft === before ) {
+                            current.velocity = 0; // hit an end
+                        }
                     }
                     previous_time = time;
                     if ( Math.abs( current.velocity ) < 0.02 ) {
                         glide = null;
+                        settle( scroller );
                         return;
                     }
                     current.frame = w.requestAnimationFrame( step );
@@ -5227,7 +5279,7 @@ function initialize( user_options ) {
 
         // a wheel or trackpad scroll takes over from a glide
         d.addEventListener( 'wheel', () => {
-            stop_glide();
+            stop_glide( true );
         }, { capture : true, passive : true } );
     } // end of start_carousel_drag()
     

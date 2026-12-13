@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.55
+
+- new layout: after a drag or fling the photo carousel eases to the nearest photo instead of stopping between two. with reduced motion on, there is no glide and it snaps at once. a fling that hits the end stops there.
+
 ### 0.1.54
 
 - settings: the same layout as xtweaks, xembed and xsave. name and version top left, close top right, original author bottom left, reset and "maintained by 13c37" in the bottom row.
