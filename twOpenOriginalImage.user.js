@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.53
+// @version         0.1.54
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -5524,7 +5524,7 @@ async function init_gm_menu() {
                 "NOT_SAVED": "未保存",
                 "APPEARANCE": "外観",
                 "UI_THEME": "テーマ",
-                "UI_TRANSLUCENT": "パネルを少し透過",
+                "RESET_CONFIRM": "もう一度クリックでリセット",
                 "THEME_AUTO": "自動（Xに合わせる）",
                 "THEME_DARK": "ダーク",
                 "THEME_LIGHT": "ライト",
@@ -5581,7 +5581,7 @@ async function init_gm_menu() {
                 "NOT_SAVED": "Not saved",
                 "APPEARANCE": "Appearance",
                 "UI_THEME": "Theme",
-                "UI_TRANSLUCENT": "See-through panel",
+                "RESET_CONFIRM": "Click again to reset",
                 "THEME_AUTO": "Auto (match X)",
                 "THEME_DARK": "Dark",
                 "THEME_LIGHT": "Light",
@@ -5669,11 +5669,6 @@ async function init_gm_menu() {
                 type : 'select',
                 options : [ 'auto', 'dark', 'light' ],
                 default : 'auto',
-            },
-            UI_TRANSLUCENT : {
-                label : messages.UI_TRANSLUCENT,
-                type : 'checkbox',
-                default : true,
             },
             DISPLAY_ORIGINAL_BUTTONS : {
                 label : messages.DISPLAY_ORIGINAL_BUTTONS,
@@ -5791,10 +5786,9 @@ async function init_gm_menu() {
                     header_link = make_link( messages.ext_title, GM_info.script.homepage || 'https://github.com/13c37/twOpenOriginalImage' ),
                     version_badge = make( 'span', { className : 'tooi-version', textContent : `v${GM_info.script.version}` } ),
                     theme_button = make( 'button', { type : 'button', className : 'tooi-icon-button', id : `${config_id}_theme-button` } ),
-                    x_button = make( 'button', { type : 'button', className : 'tooi-icon-button', textContent : '\u2715', title : messages.CLOSE } ),
+                    x_button = make( 'button', { type : 'button', className : 'tooi-icon-button tooi-x', title : messages.CLOSE, ariaLabel : messages.CLOSE } ),
                     body = frame_doc.body,
                     theme_field = GM_config.fields[ 'UI_THEME' ],
-                    translucent_field = GM_config.fields[ 'UI_TRANSLUCENT' ],
                     theme_labels = { auto : messages.THEME_AUTO, dark : messages.THEME_DARK, light : messages.THEME_LIGHT },
                     svg_icon = ( paths ) => {
                         var ns = 'http://www.w3.org/2000/svg',
@@ -5822,7 +5816,6 @@ async function init_gm_menu() {
                             dark = ( theme == 'dark' ) || ( ( theme == 'auto' ) && ( is_react_twitter() ? is_night_mode() : dark_query.matches ) );
                         
                         body.dataset.theme = dark ? 'dark' : 'light';
-                        body.classList.toggle( 'tooi-translucent', translucent_field.node ? translucent_field.node.checked : !! GM_config.get( 'UI_TRANSLUCENT' ) );
                         frame.style.backgroundColor = 'rgba(91, 112, 131, 0.4)'; // x's own modal mask, same as xsave
                         // the frame and its page must share one colour scheme, or the browser paints the frame opaque
                         // (white over the whole page when x declares a dark scheme)
@@ -5855,19 +5848,20 @@ async function init_gm_menu() {
                         make_link( messages.AUTHOR_SITE, 'https://memo.furyutei.com/' ),
                         make_link( 'github', 'https://github.com/furyutei' ),
                         make_link( `\u2665 ${messages.DONATE_AUTHOR}`, 'https://memo.furyutei.com/about#send_donation', { className : 'tooi-donate', id : `${config_id}_header-donation-link` } )
-                    ),
-                    make( 'span', { className : 'tooi-credits-maintainer' },
-                        `${messages.MAINTAINED_BY} `,
-                        make_link( '13c37', 'https://github.com/13c37/twOpenOriginalImage' )
                     )
                 );
-                frame_doc.querySelector( `#${config_id}_buttons_holder` ).before( credits );
+                var buttons_holder = frame_doc.querySelector( `#${config_id}_buttons_holder` );
+                buttons_holder.before( credits );
+                // layout shared by all 13c37 settings panels: reset bottom left, maintained by bottom right
+                buttons_holder.append( make( 'span', { className : 'tooi-credits-maintainer' },
+                    `${messages.MAINTAINED_BY} `,
+                    make_link( '13c37', 'https://github.com/13c37' )
+                ) );
                 
                 // Theme select labels
                 if ( theme_field.node ) {
                     [ ... theme_field.node.options ].forEach( opt => opt.textContent = theme_labels[ opt.value ] || opt.value );
                     theme_field.node.addEventListener( 'change', apply_ui );
-                    translucent_field.node && translucent_field.node.addEventListener( 'change', apply_ui );
                 }
                 // Button label only matters when buttons are shown
                 var buttons_field = GM_config.fields[ 'DISPLAY_ORIGINAL_BUTTONS' ],
@@ -5898,7 +5892,6 @@ async function init_gm_menu() {
                     operation_field.node.addEventListener( 'change', sync_enabled );
                     operation_field.wrapper.classList.add( 'tooi-master' );
                     theme_field.wrapper && theme_field.wrapper.classList.add( 'tooi-master' );
-                    translucent_field.wrapper && translucent_field.wrapper.classList.add( 'tooi-master' );
                 }
                 sync_enabled();
                 
@@ -5921,22 +5914,22 @@ async function init_gm_menu() {
                 catch ( error ) {
                 }
                 
-                // Landscape layout: General / Post button / Viewer | Click actions / Downloads
+                // one column of sections (13c37/xtweaks docs/settings-panel.md)
                 var wrapper = frame_doc.querySelector( `#${config_id}_wrapper` ),
                     sections = [ ... wrapper.querySelectorAll( ':scope > .section_header_holder' ) ],
-                    grid = make( 'div', { className : 'tooi-grid' } ),
-                    scroll_area = make( 'div', { className : 'tooi-scroll' }, grid ),
-                    left_column = make( 'div', { className : 'tooi-col' } ),
-                    right_column = make( 'div', { className : 'tooi-col' } );
+                    scroll_area = make( 'div', { className : 'tooi-scroll' } );
                 if ( 0 < sections.length ) {
                     // Only this area scrolls; header, credits and buttons stay outside it
                     sections[ 0 ].before( scroll_area );
-                    sections.forEach( ( section, index ) => ( index < 3 ? left_column : right_column ).appendChild( section ) );
-                    grid.append( left_column, right_column );
+                    scroll_area.append( ... sections );
                 }
+                wrapper.setAttribute( 'role', 'dialog' );
+                wrapper.setAttribute( 'aria-modal', 'true' );
+                wrapper.setAttribute( 'aria-labelledby', header_link.id );
+                wrapper.tabIndex = -1;
                 
-                // Live "unsaved" status while typing
-                frame_doc.querySelector( `#${config_id}_wrapper` ).addEventListener( 'input', () => update_save_status(), false );
+                // changes save as they are made, no save button (switches act at once)
+                wrapper.addEventListener( 'input', () => GM_config.save(), false );
                 // one system-theme listener at a time (each open builds a new window)
                 if ( init_gm_menu.dark_listener ) {
                     init_gm_menu.dark_listener.query.removeEventListener( 'change', init_gm_menu.dark_listener.func );
@@ -5978,6 +5971,23 @@ async function init_gm_menu() {
                 reset_link.textContent = messages.SET_DEFAULT;
                 // GM_config's own hover tooltips: lower case like the rest
                 [ save_button, close_button, reset_link ].forEach( element => element.title && ( element.title = element.title.toLowerCase() ) );
+                // reset applies at once, so it asks twice: the first click only changes the label for 3 seconds
+                var reset_timer;
+                buttons_holder.addEventListener( 'click', event => {
+                    if ( ! reset_link.contains( event.target ) ) {
+                        return;
+                    }
+                    clearTimeout( reset_timer );
+                    if ( reset_link.textContent == messages.SET_DEFAULT ) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        reset_link.textContent = messages.RESET_CONFIRM;
+                        reset_timer = setTimeout( () => reset_link.textContent = messages.SET_DEFAULT, 3000 );
+                        return;
+                    }
+                    reset_link.textContent = messages.SET_DEFAULT;
+                    setTimeout( () => GM_config.save(), 0 );
+                }, true );
                 
                 [ ... frame_doc.querySelectorAll( '.section_header' ) ].map( section_header => section_header.classList.remove( 'center' ) );
                 
@@ -6018,6 +6028,22 @@ async function init_gm_menu() {
                             GM_config.close();
                             break;
                         }
+                        case 9 : { // [Tab] stays inside the dialog
+                            var focusable = [ ... wrapper.querySelectorAll( 'a[href], button, input, select' ) ].filter( element => ( ! element.disabled ) && element.offsetParent ),
+                                first = focusable[ 0 ],
+                                last = focusable[ focusable.length - 1 ],
+                                active = frame_doc.activeElement;
+                            if ( event.shiftKey && ( ( active === first ) || ( active === wrapper ) ) ) {
+                                last.focus();
+                            }
+                            else if ( ( ! event.shiftKey ) && ( active === last ) ) {
+                                first.focus();
+                            }
+                            else {
+                                return;
+                            }
+                            break;
+                        }
                         default : {
                             return;
                         }
@@ -6026,10 +6052,11 @@ async function init_gm_menu() {
                     event.preventDefault();
                 } );
                 
-                frame_doc.querySelector( `#${config_id}_wrapper` ).addEventListener( 'change', event => {
-                    update_save_status();
+                wrapper.addEventListener( 'change', event => {
+                    GM_config.save();
                 }, false );
                 update_save_status();
+                wrapper.focus();
             },
             
             reset : function () {
@@ -6123,8 +6150,10 @@ async function init_gm_menu() {
 
             #${config_id}_wrapper {
                 color-scheme: dark;
-                width: min(1000px, 100%);
+                width: min(600px, 100%);
                 max-height: calc(100vh - 32px);
+                max-height: calc(100dvh - 32px);
+                outline: none;
                 display: flex;
                 flex-direction: column;
                 overflow: hidden;
@@ -6146,8 +6175,9 @@ async function init_gm_menu() {
                 align-items: center;
                 justify-content: space-between;
                 gap: 12px;
+                min-height: 53px;
                 margin: 0 -20px;
-                padding: 12px 14px 12px 20px;
+                padding: 8px 10px 8px 20px;
                 text-align: left;
                 background: var(--panel);
                 border-bottom: 1px solid var(--line);
@@ -6210,6 +6240,32 @@ async function init_gm_menu() {
                 background: var(--row-hover);
             }
 
+            /* close: a drawn cross, same as the other 13c37 panels */
+            #${config_id} .tooi-x {
+                position: relative;
+            }
+
+            #${config_id} .tooi-x::before,
+            #${config_id} .tooi-x::after {
+                content: "";
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                width: 16px;
+                height: 2px;
+                border-radius: 1px;
+                background: currentColor;
+            }
+
+            #${config_id} .tooi-x::before { transform: translate(-50%, -50%) rotate(45deg); }
+            #${config_id} .tooi-x::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+            #${config_id} a:focus-visible,
+            #${config_id} button:focus-visible {
+                outline: 2px solid var(--accent);
+                outline-offset: 2px;
+            }
+
             /* the only scrolling part: header, credits and buttons never overlap it */
             #${config_id} .tooi-scroll {
                 flex: 1 1 auto;
@@ -6220,19 +6276,7 @@ async function init_gm_menu() {
                 scrollbar-color: var(--switch-off) transparent;
                 scrollbar-gutter: stable;
                 margin: 0 -20px;
-                padding: 0 8px 0 20px;
-            }
-
-            /* landscape: two columns of sections */
-            #${config_id} .tooi-grid {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 0 32px;
-                padding: 4px 0 12px;
-            }
-
-            #${config_id} .tooi-col {
-                min-width: 0;
+                padding: 4px 8px 12px 20px;
             }
 
             #${config_id} .section_header_holder {
@@ -6256,7 +6300,7 @@ async function init_gm_menu() {
                 align-items: center;
                 justify-content: space-between;
                 gap: 16px;
-                min-height: 36px;
+                min-height: 44px;
                 margin: 0;
                 padding: 4px 8px;
                 border-radius: 8px;
@@ -6287,7 +6331,7 @@ async function init_gm_menu() {
                 flex: none;
                 width: 232px;
                 max-width: 60%;
-                height: 30px;
+                height: 32px;
                 padding: 0 8px;
                 border: 1px solid var(--field-border);
                 border-radius: 4px;
@@ -6399,11 +6443,17 @@ async function init_gm_menu() {
 
             #${config_id} .tooi-credits-maintainer {
                 margin-left: auto;
+                font-size: 13px;
                 color: var(--muted);
             }
 
             #${config_id} .tooi-credits-maintainer a {
                 color: var(--muted);
+                text-decoration: none;
+            }
+
+            #${config_id} .tooi-credits-maintainer a:hover {
+                text-decoration: underline;
             }
 
             /* footer */
@@ -6411,7 +6461,7 @@ async function init_gm_menu() {
                 flex: none;
                 display: flex;
                 align-items: center;
-                justify-content: flex-end;
+                justify-content: space-between;
                 gap: 10px;
                 margin: 0 -20px;
                 padding: 12px 20px;
@@ -6435,6 +6485,11 @@ async function init_gm_menu() {
             #${config_id} .reset:hover,
             #${config_id} .reset a:hover {
                 text-decoration: underline;
+            }
+
+            #${config_id} .saveclose_buttons,
+            #${config_id}_save-status {
+                display: none !important;
             }
 
             #${config_id} .saveclose_buttons {
@@ -6474,36 +6529,23 @@ async function init_gm_menu() {
                 color: var(--danger);
             }
 
-            /* translucent panel (no blur) */
-            body#${config_id}.tooi-translucent #${config_id}_wrapper {
-                background: color-mix(in srgb, var(--panel) 88%, transparent);
-            }
-            
-            /* nothing scrolls under these any more, so they share the panel's see-through background */
-            body#${config_id}.tooi-translucent .config_header,
-            body#${config_id}.tooi-translucent #${config_id}_buttons_holder {
-                background: transparent;
-            }
-            
             /* script disabled: grey out everything except the General switches */
             body#${config_id}.tooi-off .config_var:not(.tooi-master) {
                 opacity: .4;
             }
 
-            /* narrow windows: one column */
-            @media (max-width: 760px) {
-                #${config_id} .tooi-grid { grid-template-columns: 1fr; }
-            }
-
-            @media (max-width: 520px) {
-                body#${config_id} { padding: 8px; }
-                #${config_id}_wrapper { max-height: calc(100vh - 16px); }
+            /* small screens: full screen, fields under their labels */
+            @media (max-width: 600px) {
+                body#${config_id} { padding: 0; }
+                #${config_id}_wrapper { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; }
                 #${config_id} .config_var:has(select),
                 #${config_id} .config_var:has(input[type="text"]) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; }
                 #${config_id} select,
-                #${config_id} input[type="text"] { width: 100%; max-width: none; }
-                #${config_id} .tooi-credits-maintainer { margin-left: 0; }
-                #${config_id}_save-status { display: none; }
+                #${config_id} input[type="text"] { width: 100%; max-width: none; height: 40px; }
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                #${config_id} * { transition: none !important; }
             }
         `,
     } );

@@ -506,6 +506,32 @@ async def main():
     await ev(pg,"()=>{window.__heard=0;document.addEventListener('13c37:settings-open',()=>__heard++);__menu[0].f()}"); await pg.wait_for_timeout(800)
     r=await ev(pg,"()=>[__heard, !!document.querySelector('iframe[id$=Config]')&&getComputedStyle(document.querySelector('iframe[id$=Config]')).display!='none']")
     check('E6 opening our settings announces it and stays open', r==[1,True], r)
+    fr=[f for f in pg.frames if f!=pg.main_frame][0]
+    r=await fr.evaluate("""()=>{const q=s=>document.querySelector(s),w=q('[id$=Config_wrapper]'),h=q('.config_header').getBoundingClientRect(),m=q('.tooi-credits-maintainer'),rs=q('[id$=Config_resetLink]'),bh=q('[id$=Config_buttons_holder]');
+      return {title:q('.tooi-title a').href, ver:!!q('.tooi-version'), x:q('.tooi-actions .tooi-x')&&q('.tooi-actions .tooi-x').getBoundingClientRect().right>h.right-60,
+        by:m&&bh.contains(m)&&m.querySelector('a').href, byRight:m&&m.getBoundingClientRect().right>rs.getBoundingClientRect().right,
+        noSee:!q('[id$=Config_field_UI_TRANSLUCENT]'), noSave:getComputedStyle(q('[id$=Config_saveBtn]')).display=='none'&&getComputedStyle(q('[id$=Config_closeBtn]')).display=='none',
+        width:Math.round(w.getBoundingClientRect().width), oneCol:new Set([...document.querySelectorAll('.section_header_holder')].map(s=>Math.round(s.getBoundingClientRect().left))).size==1,
+        rows:Math.min(...[...document.querySelectorAll('.config_var')].map(v=>v.getBoundingClientRect().height)), dialog:w.getAttribute('role')=='dialog'&&w.getAttribute('aria-modal')=='true'&&!!document.getElementById(w.getAttribute('aria-labelledby'))}}""")
+    check('E8 settings layout: name link + version left, close right, maintained by 13c37 bottom right', r['title'].startswith('https://github.com/13c37/') and r['ver'] and r['x'] and r['by']=='https://github.com/13c37' and r['byRight'], r)
+    check('E9 settings: no see-through option, no save/close buttons, one 600px column, rows >= 44px, dialog role', r['noSee'] and r['noSave'] and r['width']==600 and r['oneCol'] and r['rows']>=44 and r['dialog'], r)
+    await ev(pg,"()=>{window.__saves=[];const g=GM_config,o=g.setValue;g.setValue=(k,v)=>{__saves.push([k,v]);return o.call(g,k,v)}}")
+    r=await fr.evaluate("""()=>{const c=document.querySelector('[id$=Config_field_SWAP_IMAGE_URL]');c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}));return c.checked}""")
+    await pg.wait_for_timeout(200)
+    saves=await ev(pg,"()=>__saves.map(([k,v])=>{try{return JSON.parse(v).SWAP_IMAGE_URL}catch(e){return v}})")
+    ls=await ev(pg,"()=>Object.keys(localStorage).map(k=>localStorage[k]).filter(v=>v.includes('SWAP_IMAGE_URL')).map(v=>JSON.parse(v).SWAP_IMAGE_URL)")
+    check('E10 a change saves at once (no save button)', r in saves or r in ls, (r,saves,ls))
+    r=await fr.evaluate("""async()=>{const l=document.querySelector('[id$=Config_resetLink]'),c=document.querySelector('[id$=Config_field_SWAP_IMAGE_URL]'),before=c.checked;
+      l.click();const first=[l.textContent,c.checked];l.click();await new Promise(r=>setTimeout(r,50));return [before,first,l.textContent,c.checked]}""")
+    check('E11 reset asks twice: first click only changes the label, second resets', r[1][0]=='click again to reset' and r[1][1]==r[0] and r[2]=='reset to defaults' and r[3]!=r[0], r)
+    r=await fr.evaluate("""()=>{const w=document.querySelector('[id$=Config_wrapper]');w.focus();const f=[...w.querySelectorAll('a[href], button, input, select')].filter(e=>!e.disabled&&e.offsetParent);f[f.length-1].focus();
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',keyCode:9,bubbles:true}));const a=document.activeElement===f[0];
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',keyCode:9,shiftKey:true,bubbles:true}));return [a,document.activeElement===f[f.length-1]]}""")
+    check('E12 tab stays inside the settings window', r==[True,True], r)
+    await pg.set_viewport_size({'width':400,'height':700}); await pg.wait_for_timeout(300)
+    r=await fr.evaluate("""()=>{const w=document.querySelector('[id$=Config_wrapper]').getBoundingClientRect(),t=document.querySelector('[id$=Config_field_BUTTON_TEXT]'),v=t.closest('.config_var');
+      return [Math.round(w.width),Math.round(w.height),getComputedStyle(v).flexDirection,Math.round(t.getBoundingClientRect().width)>300]}""")
+    check('E13 400px wide: full screen, fields under their labels', r==[400,700,'column',True], r)
     check('E7 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 

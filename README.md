@@ -46,6 +46,12 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.54
+
+- settings: the same layout as xtweaks, xembed and xsave. name and version top left, close top right, original author bottom left, reset and "maintained by 13c37" in the bottom row.
+- settings: changes save as you make them, no save button; x reloads on close when needed. reset asks twice.
+- settings: one column, 600px wide, taller rows, keyboard stays in the window, full screen on small screens. the see-through option is gone.
+
 ### 0.1.53
 
 - new layout: quick repeated flicks on a photo carousel no longer stutter. a press on a gliding carousel grabs it at once, a new flick adds to its speed, and a click on it just stops it.
