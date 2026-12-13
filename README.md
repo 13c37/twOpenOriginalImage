@@ -46,6 +46,11 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.57
+
+- <kbd>c</kbd> in the viewer shows `[c]copying…` in amber the moment you press it, so you can switch away while the photo is copied; then `[c]copied` or `[c]copy failed` as before.
+- pressing <kbd>c</kbd> right after opening the viewer no longer fails: it waits for the photo, and extra presses while a copy runs are ignored.
+
 ### 0.1.56
 
 - fixed: photos of a post shared in a direct message now open in the viewer too.
