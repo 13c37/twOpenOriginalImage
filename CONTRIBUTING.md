@@ -35,6 +35,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 ### ui rules
 
 - all ui text lower case (viewer bar, settings, buttons).
+- the settings window follows the shared spec in [xtweaks docs/settings-panel.md](https://github.com/13c37/xtweaks/blob/main/docs/settings-panel.md) (layout, autosave, sizes, small screens), on top of gm_config.
 - keep the old compact viewer bar (`[j]next [k]previous … close [esc]`), no x-style pill headers.
 - keys stay: `j` next, `k` previous, `esc` close. don't remap ←/→.
 - x's font (chirp stack) and colours, dark and light themes. on the new layout use x's css tokens (`--x-*`) with fallbacks.
