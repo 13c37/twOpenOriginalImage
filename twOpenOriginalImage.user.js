@@ -1357,10 +1357,14 @@ function can_copy_image() {
 } // end of can_copy_image()
 
 
-function copy_image_to_clipboard( img_url ) {
+function copy_image_to_clipboard( img_url_or_promise ) {
     // the clipboard only takes png: fetch the photo (cors-free via GM_xmlhttpRequest) and re-encode it.
-    // the promise goes into ClipboardItem so write() still runs inside the key event (user activation).
-    function fetch_blob() {
+    // the promise goes into ClipboardItem so write() still runs inside the key event (user activation);
+    // the url may itself be a promise, for a photo the viewer has not settled on yet.
+    function fetch_blob( img_url ) {
+        if ( ! img_url ) {
+            return Promise.reject( new Error( 'no image' ) );
+        }
         return new Promise( ( resolve, reject ) => {
             if ( typeof GM_xmlhttpRequest != 'function' ) {
                 fetch( img_url ).then( ( response ) => response.ok ? response.blob() : Promise.reject( new Error( 'http ' + response.status ) ) ).then( resolve, reject );
@@ -1392,10 +1396,10 @@ function copy_image_to_clipboard( img_url ) {
         } );
     } // end of to_png()
 
-    if ( ( ! img_url ) || ( ! can_copy_image() ) ) {
+    if ( ( ! img_url_or_promise ) || ( ! can_copy_image() ) ) {
         return Promise.reject( new Error( 'clipboard not available' ) );
     }
-    return navigator.clipboard.write( [ new ClipboardItem( { 'image/png' : fetch_blob().then( to_png ) } ) ] );
+    return navigator.clipboard.write( [ new ClipboardItem( { 'image/png' : Promise.resolve( img_url_or_promise ).then( fetch_blob ).then( to_png ) } ) ] );
 } // end of copy_image_to_clipboard()
 
 
@@ -2692,9 +2696,35 @@ function initialize( user_options ) {
                             image_overlay_container_download_image_zip();
                         } );
 
+                        var copy_running = false;
+                        
+                        function wait_current_image_url( timeout_ms ) {
+                            // right after the viewer opens no photo is current yet: wait for one instead of failing
+                            return new Promise( ( resolve, reject ) => {
+                                var started = Date.now();
+                                
+                                ( function check() {
+                                    var current_image = image_overlay_container.querySelector( '.image-link-container.current img.original-image' );
+                                    
+                                    if ( current_image && current_image.src ) {
+                                        resolve( current_image.src );
+                                        return;
+                                    }
+                                    if ( timeout_ms < Date.now() - started ) {
+                                        reject( new Error( 'no current image' ) );
+                                        return;
+                                    }
+                                    setTimeout( check, 100 );
+                                } )();
+                            } );
+                        } // end of wait_current_image_url()
+                        
                         add_event( image_overlay_container, 'copy-image', function () {
-                            var current_image = image_overlay_container.querySelector( '.image-link-container.current img.original-image' ),
-                                help_copy = d.querySelector( '#' + SCRIPT_NAME + '_image_overlay_header .help-copy' );
+                            var help_copy = d.querySelector( '#' + SCRIPT_NAME + '_image_overlay_header .help-copy' );
+                            
+                            if ( copy_running ) {
+                                return; // spamming c: the copy already running will report
+                            }
 
                             function show_result( label, result ) {
                                 if ( ! help_copy ) {
@@ -2716,11 +2746,14 @@ function initialize( user_options ) {
                                 help_copy.setAttribute( 'data-result', 'busy' );
                             }
 
-                            copy_image_to_clipboard( current_image && current_image.src ).then( () => {
+                            copy_running = true;
+                            copy_image_to_clipboard( wait_current_image_url( 15000 ) ).then( () => {
                                 show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE, 'done' );
                             } ).catch( ( error ) => {
                                 log_error( 'copy image', error );
                                 show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_FAILED, 'failed' );
+                            } ).then( () => {
+                                copy_running = false;
                             } );
                         } );
                         
@@ -5565,6 +5598,9 @@ function initialize( user_options ) {
         // [c]copied / [c]copy failed: accent / red for the 1.5 s the result shows (after the hover rules, so it wins)
         css_rule_lines.push( header_selector + ' .help-copy[data-result="done"]{color:' + ( is_new_x_client() ? 'var(--x-fg-brand, rgb(29, 155, 240))' : 'rgb(29, 155, 240)' ) + ' !important;}' );
         css_rule_lines.push( header_selector + ' .help-copy[data-result="failed"]{color:rgb(244, 33, 46) !important;}' );
+        // [c]copying…: amber while the photo is fetched and encoded; x's yellow on the dark bar, a darker amber that stays readable on the light one
+        css_rule_lines.push( header_selector + ' .help-copy[data-result="busy"]{color:rgb(179, 128, 0) !important;}' );
+        css_rule_lines.push( header_selector + '[data-nightmode="true"] .help-copy[data-result="busy"]{color:rgb(255, 212, 0) !important;}' );
         css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_container{overscroll-behavior:contain;}' );
         css_rule_lines.push( '#' + SCRIPT_NAME + '_image_overlay_loading{text-transform:lowercase;}' );
         
