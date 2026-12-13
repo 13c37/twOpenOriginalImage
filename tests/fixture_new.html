@@ -70,6 +70,10 @@ if(/^\/(messages|i\/chat)(\/|$)/.test(location.pathname)){
     +'<div id="dm-b"><a href="/spacex/status/222"><div dir="auto">SpaceX</div>'+dmImg('222',1)+'</a></div>'
     +'<div id="dm-c" role="link" tabindex="0" data-href="/carol/status/666"><div dir="auto">shared by Carol</div><div style="display:flex">'+dmImg('666',3)+dmImg('666',4)+'</div></div>'
     +'<div id="dm-loose">'+dmImg('555',1)+'</div></div>'+filler(30);
+  // the real new chat (checked dec 2026): messages live in an open shadow root, a shared post is
+  // <a href="https://x.com/<user>/status/<id>"> with a [data-testid=post-single-media] tile around the photo
+  const host=document.createElement('div');host.id='dm-shadow';document.querySelector('#dm-loose').after(host);
+  host.attachShadow({mode:'open'}).innerHTML='<div data-dm-message-row data-testid="message-1"><a href="https://x.com/spacex/status/222"><div data-testid="post-single-media" role="button" aria-label="Media content" tabindex="0" style="width:240px">'+dmImg('222',1)+'</div></a></div>';
   for(const img of document.querySelectorAll('#dm-c img'))img['__reactFiber$test']={memoizedProps:{},return:{memoizedProps:{mediaItems:items('666',6)}}};
 }
 

@@ -420,6 +420,9 @@ async def new_client(p):
         check(f'Q5 {path}: ctrl+click is left to x', not await viewer_open(pg))
         await pg.click('#dm-loose img'); await pg.wait_for_timeout(500)
         check(f'Q6 {path}: a photo that belongs to no post is left alone', not await viewer_open(pg))
+        await pg.locator('#dm-shadow img').click(); got=await shown(pg,1); info=await viewer_post(pg)
+        check(f'Q9 {path}: real chat markup (shadow root, absolute post link) opens the viewer', got==['222_1'] and info and info[0]=='https://x.com/spacex/status/222', (got,info))
+        await close_viewer(pg)
         check(f'Q7 {path}: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
     # photo in the card without data from react and the embed service: the photos on the card

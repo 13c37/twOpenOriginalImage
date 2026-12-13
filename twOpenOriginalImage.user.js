@@ -5087,12 +5087,14 @@ function initialize( user_options ) {
     
     // direct messages: a post that was shared in a chat is a card with its photos, but no ".../photo/N" link and no <article>
     // around them, so the photo-link path never sees it. the card is found from the photo itself: the closest box above it
-    // whose links point to exactly one post. (markup unverified: x's real dm cards could not be inspected; this relies only
-    // on the photo being a pbs.twimg.com/media <img> and the card linking to ".../status/ID".)
+    // whose links point to exactly one post. checked on the real /i/chat (dec 2026): messages sit in an open shadow root, a
+    // shared post is <a href="https://x.com/<user>/status/<id>"> around a [data-testid=post-single-media] tile with the <img>.
     function get_dm_post_photo( event ) {
         const
-            target = event.target,
-            point_elements = ( ( event.clientX || event.clientY ) && d.elementsFromPoint ) ? d.elementsFromPoint( event.clientX, event.clientY ) : [],
+            // the new chat (/i/chat) is drawn in an open shadow root: event.target is its host, the real element is in composedPath()
+            target = ( event.composedPath && event.composedPath()[ 0 ] ) || event.target,
+            root = ( target && target.getRootNode && target.getRootNode().elementsFromPoint ) ? target.getRootNode() : d,
+            point_elements = ( ( event.clientX || event.clientY ) && root.elementsFromPoint ) ? root.elementsFromPoint( event.clientX, event.clientY ) : [],
             img = ( target && target.closest && target.closest( NEW_X_PHOTO_IMG_SELECTOR ) ) || point_elements.find( ( element ) => element.matches && element.matches( NEW_X_PHOTO_IMG_SELECTOR ) );
         
         if ( ( ! img ) || img.classList.contains( SCRIPT_NAME + '_touched' ) || img.closest( '[data-twooi-click], [id^="' + SCRIPT_NAME + '_"]' ) ) {
