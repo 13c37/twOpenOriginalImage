@@ -50,6 +50,7 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 - fixed: photos of a post shared in a direct message now open in the viewer too.
 - new settings under *where*: choose where a photo click opens the viewer (timeline, post pages, media tab and photo grids, direct messages). a place you switch off is left to x. all on by default.
+
 ### 0.1.55
 
 - new layout: after a drag or fling the photo carousel eases to the nearest photo instead of stopping between two. with reduced motion on, there is no glide and it snaps at once. a fling that hits the end stops there.
