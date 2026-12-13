@@ -38,7 +38,7 @@ in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> downl
 
 settings: userscript manager menu → **settings**. under *where* you pick the places where a click opens the viewer: timeline, post pages, media tab and photo grids, direct messages. theme (dark / light / auto, which follows x) is under *general*.
 
-<img src="docs/settings.png" alt="settings window" width="400">
+<img src="docs/settings.png" alt="settings window" width="720">
 
 ## troubleshooting
 
