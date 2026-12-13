@@ -21,8 +21,6 @@
 - in the viewer: **j** / **k** next / previous · **d** download · **z** zip · **c** copy · **s** size · **b** background · **esc** close
 - settings: userscript manager menu → **settings**; under *where* switch the viewer on or off for the timeline, post pages, media tab and direct messages
 
-<img src="https://raw.githubusercontent.com/13c37/twOpenOriginalImage/main/docs/settings.png" alt="settings window" width="400">
-
 ### related
 - [xsave](https://greasyfork.org/en/scripts/610085-xsave): one download button per post for photos, videos and gifs.
 - [xembed](https://greasyfork.org/en/scripts/610190-xembed): copy post links as embed links (fixupx, fxtwitter, vxtwitter) for discord.
