@@ -532,7 +532,7 @@ async def main():
         rows:Math.min(...[...document.querySelectorAll('.config_var')].map(v=>v.getBoundingClientRect().height)), dialog:w.getAttribute('role')=='dialog'&&w.getAttribute('aria-modal')=='true'&&!!document.getElementById(w.getAttribute('aria-labelledby'))}}""")
     check('E8 settings layout: name link + version left, close right, maintained by 13c37 bottom right', r['title'].startswith('https://github.com/13c37/') and r['ver'] and r['x'] and r['by']=='https://github.com/13c37' and r['byRight'], r)
     check('E9 settings: no see-through option, no save/close buttons, one 600px column, rows >= 44px, dialog role', r['noSee'] and r['noSave'] and r['width']==600 and r['oneCol'] and r['rows']>=44 and r['dialog'], r)
-    await ev(pg,"()=>{window.__saves=[];const o=window.GM_setValue;window.GM_setValue=(k,v)=>{__saves.push([k,v]);return o(k,v)}}")
+    await ev(pg,"()=>{window.__saves=[];const g=GM_config,o=g.setValue;g.setValue=(k,v)=>{__saves.push([k,v]);return o.call(g,k,v)}}")
     r=await fr.evaluate("""()=>{const c=document.querySelector('[id$=Config_field_SWAP_IMAGE_URL]');c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}));return c.checked}""")
     await pg.wait_for_timeout(200)
     saves=await ev(pg,"()=>__saves.map(([k,v])=>{try{return JSON.parse(v).SWAP_IMAGE_URL}catch(e){return v}})")
