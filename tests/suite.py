@@ -203,6 +203,7 @@ async def new_client(p):
     b,ctx,pg,st=await setup(p,**new)
     await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
     await pg.click(photo('/nasa/status/111/photo/1')); await shown(pg,2)
+    await ev(pg,f"()=>{{const e=document.querySelector('{HD} .help-copy');window.__lbls=[];new MutationObserver(()=>__lbls.push(e.textContent)).observe(e,{{childList:true,subtree:true,characterData:true}})}}")
     await pg.keyboard.press('c')
     try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
     except PlaywrightTimeoutError: pass
@@ -211,6 +212,8 @@ async def new_client(p):
       const bmp=await createImageBitmap(await it.getType('image/png'));return [bmp.width,bmp.height]}""")
     check('P1 new client: key c copies the current photo as png', clip==[1600,2000], clip)
     check('P2 new client: bar shows [c]copied', lbl=='[c]copied', lbl)
+    seq=await ev(pg,"()=>__lbls")
+    check('P4 new client: bar says [c]copying… the moment c is pressed, then [c]copied', seq[:2]==['[c]copying…','[c]copied'], seq)
     check('P3 new client: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
     b,ctx,pg,st=await setup(p,path='/dave/status/777',**new)
@@ -637,6 +640,7 @@ async def main():
     await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://x.com')
     await pg.click('[id="111"] a[href$="/photo/1"] img'); await ready(pg); await pg.wait_for_timeout(300)
     await pg.keyboard.press('j'); await pg.wait_for_timeout(700)
+    await ev(pg,f"()=>{{const e=document.querySelector('{HD} .help-copy');window.__lbls=[];new MutationObserver(()=>__lbls.push(e.textContent)).observe(e,{{childList:true,subtree:true,characterData:true}})}}")
     await pg.keyboard.press('c')
     try: await pg.wait_for_function(f"()=>document.querySelector('{HD} .help-copy')?.textContent=='[c]copied'",timeout=5000)
     except PlaywrightTimeoutError: pass
@@ -655,6 +659,8 @@ async def main():
     await pg.keyboard.press('Control+c'); await pg.wait_for_timeout(800)
     txt=await ev(pg,"async()=>{try{return await navigator.clipboard.readText()}catch(e){return String(e)}}")
     check('O4 ctrl+c is left to the browser (no photo copied)', txt=='keep', txt)
+    seq=await ev(pg,"()=>__lbls")
+    check('O6 bar says [c]copying… the moment c is pressed, then [c]copied, then [c]copy', seq[:3]==['[c]copying…','[c]copied','[c]copy'], seq)
     check('O5 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
@@ -664,6 +670,7 @@ async def main():
   return n==len(R)
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')  # labels like [c]copying… on a windows console
     IMG, GM_CONFIG = prepare()
     print('testing', SCRIPT.name, re.search(r'@version\s+(\S+)', SCRIPT.read_text(encoding='utf-8')).group(1))
     sys.exit(0 if asyncio.run(main()) else 1)

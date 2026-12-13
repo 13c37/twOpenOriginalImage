@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.56
+// @version         0.1.57
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -247,6 +247,7 @@ switch ( LANGUAGE ) {
         OPTIONS.HELP_OVERLAY_SHORTCUT_DOWNLOAD = '[d]保存';
         OPTIONS.HELP_OVERLAY_SHORTCUT_DOWNLOAD_ZIP = '[z]ZIP';
         OPTIONS.HELP_OVERLAY_SHORTCUT_COPY = '[c]コピー';
+        OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_BUSY = '[c]コピー中…';
         OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE = '[c]コピー済み';
         OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_FAILED = '[c]コピー失敗';
         OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE = '[s]サイズ:';
@@ -276,6 +277,7 @@ switch ( LANGUAGE ) {
         OPTIONS.HELP_OVERLAY_SHORTCUT_DOWNLOAD = '[d]download';
         OPTIONS.HELP_OVERLAY_SHORTCUT_DOWNLOAD_ZIP = '[z]zip';
         OPTIONS.HELP_OVERLAY_SHORTCUT_COPY = '[c]copy';
+        OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_BUSY = '[c]copying…';
         OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE = '[c]copied';
         OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_FAILED = '[c]copy failed';
         OPTIONS.HELP_OVERLAY_SHORTCUT_SIZE = '[s]size:';
@@ -2706,6 +2708,13 @@ function initialize( user_options ) {
                                     help_copy.removeAttribute( 'data-result' );
                                 }, 1500 );
                             } // end of show_result()
+
+                            // instant feedback: the fetch and png encode can take a moment, so say so right away
+                            if ( help_copy ) {
+                                clearTimeout( help_copy._reset_timerid );
+                                set_help_label( help_copy, OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_BUSY );
+                                help_copy.setAttribute( 'data-result', 'busy' );
+                            }
 
                             copy_image_to_clipboard( current_image && current_image.src ).then( () => {
                                 show_result( OPTIONS.HELP_OVERLAY_SHORTCUT_COPY_DONE, 'done' );
