@@ -401,6 +401,74 @@ async def new_client(p):
     check('N2 unknown layout, no photo list: the click goes to x as before', not await viewer_open(pg) and pg.url.endswith('/nasa/status/111/photo/3'), pg.url)
     await b.close()
 
+    # ---- Q: direct messages and the per-place switches ----
+    dm_img=lambda card,i: f'#{card} img[src*="_{i}?"]'
+    for path in ['/messages/123-456','/i/chat/123-456']:
+        b,ctx,pg,st=await setup(p,path=path,**new)
+        await pg.click('#dm-a .cover',position={'x':150,'y':30}); got=await shown(pg,20); s=await status(pg); info=await viewer_post(pg); nav=await ev(pg,'__nav')
+        check(f'Q1 {path}: a shared post\'s photo opens the viewer, whole post, x gets no click', got==ids('111',20) and nav==[], (len(got),nav))
+        check(f'Q2 {path}: viewer has the post url', info and info[0]=='https://x.com/nasa/status/111', info)
+        await close_viewer(pg)
+        await pg.click('#dm-b img'); got=await shown(pg,1); info=await viewer_post(pg)
+        check(f'Q3 {path}: photo inside the card link (no photo link), single photo', got==['222_1'] and info and info[0]=='https://x.com/spacex/status/222', (got,info))
+        await close_viewer(pg)
+        await pg.click(dm_img('dm-c','4')); got=await shown(pg,6); s=await status(pg)
+        check(f'Q4 {path}: post data from the photo, opens on the clicked one', got==ids('666',6) and s=='4 / 6' and await viewer_open(pg), (got,s))
+        await close_viewer(pg)
+        await ev(pg,'()=>{__nav.length=0}')
+        await pg.click('#dm-c img',modifiers=['Control']); await pg.wait_for_timeout(300)
+        check(f'Q5 {path}: ctrl+click is left to x', not await viewer_open(pg))
+        await pg.click('#dm-loose img'); await pg.wait_for_timeout(500)
+        check(f'Q6 {path}: a photo that belongs to no post is left alone', not await viewer_open(pg))
+        await pg.locator('#dm-shadow img').click(); got=await shown(pg,1); info=await viewer_post(pg)
+        check(f'Q9 {path}: real chat markup (shadow root, absolute post link) opens the viewer', got==['222_1'] and info and info[0]=='https://x.com/spacex/status/222', (got,info))
+        await close_viewer(pg)
+        check(f'Q7 {path}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+    # photo in the card without data from react and the embed service: the photos on the card
+    b,ctx,pg,st=await setup(p,'?nosyn=1',path='/messages/123-456',**new)
+    box=await pg.locator('#dm-a img:nth-of-type(2)').bounding_box()
+    await pg.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2); got=await shown(pg,2); s=await status(pg)
+    check('Q8 dm card, no post data anywhere: shows the photos on the card, on the clicked one', got==['111_1','111_2'] and s=='2 / 2', (got,s))
+    await b.close()
+    # per-place switches: off = x gets the click, other places keep working
+    places=[('timeline','PLACE_TIMELINE','/home','','/nasa/status/111/photo/2',None),
+            ('post page','PLACE_POST','/spacex/status/222','','/spacex/status/222/photo/1',None),
+            ('media grid','PLACE_MEDIA','/search','&f=media','/nasa/status/111/photo/3','nohooks=1'),
+            ('profile media tab','PLACE_MEDIA','/nasa/media','','/nasa/status/111/photo/3','nohooks=1')]
+    for name,opt,path,extra,href,q in places:
+        query='?'+(q+'&' if q else '')+cfg_query(**{opt:False})[1:]+extra
+        b,ctx,pg,st=await setup(p,query,path=path,**new)
+        await pg.click(f'a[href="{href}"]'); await pg.wait_for_timeout(600); nav=await ev(pg,'__nav')
+        check(f'R1 {name} switch off: x gets the click, no viewer', not await viewer_open(pg) and href in nav, (nav,))
+        check(f'R2 {name} switch off: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+        query='?'+(q+'&' if q else '')+cfg_query(**{opt:True})[1:]+extra
+        b,ctx,pg,st=await setup(p,query,path=path,**new)
+        await pg.click(f'a[href="{href}"]'); got=await shown(pg,1); nav=await ev(pg,'__nav')
+        check(f'R3 {name} switch on: the viewer opens', await viewer_open(pg) and got and nav==[], (got[:2],nav))
+        await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(PLACE_DM=False),path='/messages/123-456',**new)
+    await pg.click('#dm-b img'); await pg.wait_for_timeout(600); nav=await ev(pg,'__nav')
+    check('R1 direct messages switch off: x gets the click, no viewer', not await viewer_open(pg) and nav==['/spacex/status/222'], nav)
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(PLACE_DM=False,PLACE_POST=False,PLACE_MEDIA=False),**new)
+    await pg.click(photo('/nasa/status/111/photo/2')); got=await shown(pg,20)
+    check('R4 other places off: the timeline still opens the viewer', got==ids('111',20), len(got))
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(PLACE_TIMELINE=False),**new)
+    await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(800)
+    fr=[f for f in pg.frames if f!=pg.main_frame][0]
+    r=await fr.evaluate("()=>['PLACE_TIMELINE','PLACE_POST','PLACE_MEDIA','PLACE_DM'].map(k=>{const c=document.querySelector('[id$=Config_field_'+k+']');return c&&[c.checked,c.closest('.config_var').innerText.trim()]})")
+    check('R5 settings: four place switches, timeline unchecked, labels lowercase', all(r) and [x[0] for x in r]==[False,True,True,True] and all(x[1]==x[1].lower() for x in r), r)
+    await b.close()
+    b,ctx,pg,st=await setup(p,'?lang=ja',locale='ja-JP',**new)
+    await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(800)
+    fr=[f for f in pg.frames if f!=pg.main_frame][0]
+    r=await fr.evaluate("()=>['PLACE_TIMELINE','PLACE_POST','PLACE_MEDIA','PLACE_DM'].map(k=>{const c=document.querySelector('[id$=Config_field_'+k+']');return c&&c.closest('.config_var').innerText.trim()})")
+    check('R6 settings in japanese: place labels in japanese', all(r) and all(re.search(r'[\u3040-\u30ff\u4e00-\u9fff]',x) for x in r), r)
+    await b.close()
+
 async def main():
   async with async_playwright() as p:
     # ---- A: 20-photo post, dark ----

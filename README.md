@@ -36,7 +36,7 @@ on the new layout you can also drag a photo carousel with the mouse, like scroll
 
 in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> download · <kbd>z</kbd> zip · <kbd>c</kbd> copy · <kbd>s</kbd> size · <kbd>b</kbd> background · <kbd>esc</kbd> close.
 
-settings: userscript manager menu → **settings**. theme (dark / light / auto, which follows x) is under *general*.
+settings: userscript manager menu → **settings**. under *where* you pick the places where a click opens the viewer: timeline, post pages, media tab and photo grids, direct messages. theme (dark / light / auto, which follows x) is under *general*.
 
 <img src="docs/settings.png" alt="settings window" width="720">
 
@@ -45,6 +45,11 @@ settings: userscript manager menu → **settings**. theme (dark / light / auto, 
 open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the post url and your browser + userscript manager.
 
 ## changelog
+
+### 0.1.56
+
+- fixed: photos of a post shared in a direct message now open in the viewer too.
+- new settings under *where*: choose where a photo click opens the viewer (timeline, post pages, media tab and photo grids, direct messages). a place you switch off is left to x. all on by default.
 
 ### 0.1.55
 

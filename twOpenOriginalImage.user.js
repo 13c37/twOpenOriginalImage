@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.55
+// @version         0.1.56
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -129,6 +129,10 @@ var OPTIONS = {
 ,   SHOW_IN_TIMELINE : true // true: タイムラインで動作
 ,   DISPLAY_OVERLAY : true // true: 全ての画像を同一ページで開く際に(別タブで開かず)タイムライン上にオーバーレイする
 ,   OVERRIDE_CLICK_EVENT : true // true: ツイート中の画像クリックで原寸画像を開く
+,   PLACE_TIMELINE : true // true: clicks on home, lists, search and profiles
+,   PLACE_POST : true // true: clicks on post pages
+,   PLACE_MEDIA : true // true: clicks on photo grids (a profile's media tab, search → media)
+,   PLACE_DM : true // true: clicks in direct messages
 ,   CAROUSEL_DRAG : true // true: new x layout, drag a multi-photo carousel with the mouse like scrolling a page
 ,   DISPLAY_ORIGINAL_BUTTONS : false // true: [原寸画像]ボタンを表示 (default off: click the photo instead)
 ,   DOWNLOAD_HELPER_SCRIPT_IS_VALID : true // true: ダウンロードヘルパー機能有効
@@ -4533,6 +4537,11 @@ function initialize( user_options ) {
                                 return;
                             }
                             
+                            if ( ! is_click_place_enabled( img ) ) {
+                                // this place is switched off in the settings: x handles the click
+                                return;
+                            }
+                            
                             if ( ( event.shiftKey && event.altKey ) || event.ctrlKey ) {
                                 if ( is_new_x_client() ) {
                                     // the click is on x's own photo link: just let it through
@@ -5046,9 +5055,87 @@ function initialize( user_options ) {
     } // end of check_overlay_key_event()
     
     
+    // where a click happens: 'dm' | 'media' | 'post' | 'timeline'. each place has a switch (PLACE_*); an off place is left to x.
+    // dm: /messages, /i/chat (the data-testid hints are the old client's dm markup, not checked on the real page)
+    // media: a profile's /media tab and search → media (photo grids without posts around them)
+    // post: a post's own page, also the one behind x's photo viewer (/user/status/id/photo/n)
+    // timeline: everything else (home, lists, search, profiles, bookmarks ...)
+    const PLACE_OPTION_NAMES = { dm : 'PLACE_DM', media : 'PLACE_MEDIA', post : 'PLACE_POST', timeline : 'PLACE_TIMELINE' };
+    
+    function get_place( element ) {
+        const
+            path = location.pathname,
+            search = new URLSearchParams( location.search );
+        
+        if ( /^\/(?:messages|i\/chat)(?:\/|$)/.test( path ) || ( element && element.closest && element.closest( '[data-testid="messageEntry"], [data-testid="DmActivityContainer"]' ) ) ) {
+            return 'dm';
+        }
+        if ( /^\/[^\/]+\/media\/?$/.test( path ) || ( /^\/search\/?$/.test( path ) && /^(?:media|image)$/.test( search.get( 'f' ) || '' ) ) ) {
+            return 'media';
+        }
+        if ( /^\/(?:[^\/]+|i\/web)\/status\/\d+/.test( path ) ) {
+            return 'post';
+        }
+        return 'timeline';
+    } // end of get_place()
+    
+    
+    function is_click_place_enabled( element ) {
+        return OPTIONS[ PLACE_OPTION_NAMES[ get_place( element ) ] ] !== false;
+    } // end of is_click_place_enabled()
+    
+    
+    // direct messages: a post that was shared in a chat is a card with its photos, but no ".../photo/N" link and no <article>
+    // around them, so the photo-link path never sees it. the card is found from the photo itself: the closest box above it
+    // whose links point to exactly one post. checked on the real /i/chat (dec 2026): messages sit in an open shadow root, a
+    // shared post is <a href="https://x.com/<user>/status/<id>"> around a [data-testid=post-single-media] tile with the <img>.
+    function get_dm_post_photo( event ) {
+        const
+            // the new chat (/i/chat) is drawn in an open shadow root: event.target is its host, the real element is in composedPath()
+            target = ( event.composedPath && event.composedPath()[ 0 ] ) || event.target,
+            root = ( target && target.getRootNode && target.getRootNode().elementsFromPoint ) ? target.getRootNode() : d,
+            point_elements = ( ( event.clientX || event.clientY ) && root.elementsFromPoint ) ? root.elementsFromPoint( event.clientX, event.clientY ) : [],
+            img = ( target && target.closest && target.closest( NEW_X_PHOTO_IMG_SELECTOR ) ) || point_elements.find( ( element ) => element.matches && element.matches( NEW_X_PHOTO_IMG_SELECTOR ) );
+        
+        if ( ( ! img ) || img.classList.contains( SCRIPT_NAME + '_touched' ) || img.closest( '[data-twooi-click], [id^="' + SCRIPT_NAME + '_"]' ) ) {
+            return null;
+        }
+        const get_status_ids = ( container ) => {
+            const found = new Map(); // post id → user
+            
+            [ ... container.querySelectorAll( 'a[href*="/status/"], [data-href*="/status/"]' ), ... ( container.matches( 'a[href], [data-href]' ) ? [ container ] : [] ) ].forEach( ( element ) => {
+                const match = /^\/([^\/]+)\/status\/(\d+)/.exec( new URL( element.getAttribute( 'href' ) || element.getAttribute( 'data-href' ), location.href ).pathname );
+                
+                if ( match ) {
+                    found.set( match[ 2 ], match[ 1 ] );
+                }
+            } );
+            return found;
+        };
+        
+        for ( let box = img.parentElement; box && ( box !== d.body ); box = box.parentElement ) {
+            const ids = get_status_ids( box );
+            
+            if ( 1 < ids.size ) {
+                return null;
+            }
+            if ( ids.size == 1 ) {
+                const
+                    [ [ id, user ] ] = [ ... ids ],
+                    own_link = img.closest( 'a[href*="/photo/"]' ),
+                    photo_match = own_link && /\/photo\/(\d+)/.exec( new URL( own_link.href, location.href ).pathname );
+                
+                return { img, box, id, user, photo_index : photo_match ? ( parseInt( photo_match[ 1 ], 10 ) - 1 ) : -1 };
+            }
+        }
+        return null;
+    } // end of get_dm_post_photo()
+    
+    
     function start_photo_link_fallback() {
         // safety net: a click on ".../status/ID/photo/N" that the normal path didn't handle still opens the viewer,
         // with the photo list from the public embed service. if that has nothing, the click goes to x as before.
+        // in direct messages the same for a photo of a shared post that has no such link (see get_dm_post_photo()).
         d.addEventListener( 'click', function ( event ) {
             if ( ( ! OPTIONS.OVERRIDE_CLICK_EVENT ) || ( event.button != 0 ) || event.ctrlKey || event.metaKey || ( event.shiftKey && event.altKey ) ) {
                 return;
@@ -5057,7 +5144,15 @@ function initialize( user_options ) {
                 target = event.target,
                 photo_link = ( target && target.closest ) ? target.closest( NEW_X_PHOTO_LINK_SELECTOR ) : null;
             
+            if ( ! is_click_place_enabled( target ) ) {
+                return;
+            }
             if ( ( ! photo_link ) || target.closest( '[data-twooi-click], [id^="' + SCRIPT_NAME + '_"]' ) ) {
+                const dm_photo = ( ! photo_link ) && ( get_place( target ) == 'dm' ) && get_dm_post_photo( event );
+                
+                if ( dm_photo ) {
+                    open_dm_post_photo( event, dm_photo );
+                }
                 return;
             }
             const match = /\/([^\/]+)\/status\/(\d+)\/photo\/(\d+)/.exec( new URL( photo_link.href, location.href ).pathname );
@@ -5087,6 +5182,40 @@ function initialize( user_options ) {
                 }
             } );
         }, true );
+        
+        function open_dm_post_photo( event, dm_photo ) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            const
+                { img, box, id, user } = dm_photo,
+                tweet_url = new URL( '/' + user + '/status/' + id, location.href ).href,
+                media_key = ( /\/media\/([^\/?.:]+)/.exec( img.src ) || [] )[ 1 ],
+                shown_urls = [ ... new Set( [ ... box.querySelectorAll( NEW_X_PHOTO_IMG_SELECTOR ) ].map( ( shown_img ) => get_img_url_orig( shown_img.src ) ) ) ],
+                react_urls = get_photo_urls_from_new_x_client( img ),
+                show = ( img_urls ) => {
+                    // the clicked photo by its media key
+                    let index = media_key ? img_urls.findIndex( ( url ) => url.includes( '/media/' + media_key ) ) : -1;
+                    
+                    if ( index < 0 ) {
+                        index = ( 0 <= dm_photo.photo_index ) ? Math.min( dm_photo.photo_index, img_urls.length - 1 ) : 0;
+                    }
+                    if ( OPTIONS.DISPLAY_OVERLAY ) {
+                        add_open_button.show_overlay( img_urls, tweet_url, '', img_urls[ index ], d.createElement( 'div' ), img_urls );
+                    }
+                    else {
+                        add_open_button.open_page( [ img_urls[ index ] ], tweet_url, '' );
+                    }
+                };
+            
+            if ( 0 < react_urls.length ) {
+                show( react_urls );
+                return;
+            }
+            get_photo_urls_by_tweet_id( id ).then( ( img_urls ) => {
+                show( ( 0 < img_urls.length ) ? img_urls : ( 0 < shown_urls.length ) ? shown_urls : [ get_img_url_orig( img.src ) ] );
+            } );
+        } // end of open_dm_post_photo()
     } // end of start_photo_link_fallback()
     
     
@@ -5648,6 +5777,11 @@ async function init_gm_menu() {
     // Settings dialog labels (short and clear)
     Object.assign( messages, ( language == 'ja' ) ? {
         "SEC_CLICK": "クリック動作",
+        "SEC_PLACES": "開く場所",
+        "PLACE_TIMELINE": "タイムライン（ホーム・リスト・検索・プロフィール）",
+        "PLACE_POST": "投稿ページ",
+        "PLACE_MEDIA": "メディアタブ・写真一覧",
+        "PLACE_DM": "ダイレクトメッセージ",
         "SEC_VIEWER": "表示",
         "SEC_BUTTON": "投稿のボタン",
         "SEC_DOWNLOAD": "ダウンロード",
@@ -5670,6 +5804,11 @@ async function init_gm_menu() {
         "NOT_SAVED": "未保存の変更",
     } : {
         "SEC_CLICK": "Click actions",
+        "SEC_PLACES": "Where",
+        "PLACE_TIMELINE": "Timeline (home, lists, search, profiles)",
+        "PLACE_POST": "Post pages",
+        "PLACE_MEDIA": "Media tab and photo grids",
+        "PLACE_DM": "Direct messages",
         "SEC_VIEWER": "Viewer",
         "SEC_BUTTON": "Post button",
         "SEC_DOWNLOAD": "Downloads",
@@ -5772,6 +5911,27 @@ async function init_gm_menu() {
                 type : 'select',
                 options : [ 'display_all', 'display_one', 'download_one', 'download_all', 'download_zip', 'do_nothing' ],
                 default : 'download_one',
+            },
+            PLACE_TIMELINE : {
+                label : messages.PLACE_TIMELINE,
+                type : 'checkbox',
+                default : OPTIONS.PLACE_TIMELINE,
+                section : messages.SEC_PLACES,
+            },
+            PLACE_POST : {
+                label : messages.PLACE_POST,
+                type : 'checkbox',
+                default : OPTIONS.PLACE_POST,
+            },
+            PLACE_MEDIA : {
+                label : messages.PLACE_MEDIA,
+                type : 'checkbox',
+                default : OPTIONS.PLACE_MEDIA,
+            },
+            PLACE_DM : {
+                label : messages.PLACE_DM,
+                type : 'checkbox',
+                default : OPTIONS.PLACE_DM,
             },
             DOWNLOAD_HELPER_SCRIPT_IS_VALID : {
                 label : messages.DOWNLOAD_HELPER_IS_VALID_HEADER,

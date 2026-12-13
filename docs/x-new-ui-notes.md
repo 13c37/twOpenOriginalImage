@@ -97,6 +97,15 @@ checked on x.com logged in (new layout) while building xembed:
 - the post wrapper `[role=link][data-href="/user/status/id"]` is what gets focus with `j` / `k`.
 - old layout: share is the bar's `button[aria-haspopup=menu]` that isn't repost; its menu opens in `#layers` with no link back to the button, and items are found by label only. not checked live; covered by xembed's fixtures.
 
+## direct messages and click places (0.1.56)
+
+- **bug:** photos of a post shared in a dm did not open the viewer. both click paths need a post structure the dm card doesn't have: the normal path wires photos inside an `<article>`, the photo-link fallback needs an `a[href*="/status/"][href*="/photo/"]`. the dm card is neither (as far as we can tell, see below), so x's own media view got the click.
+- **fix:** on `/messages/...` and `/i/chat/...` the click listener also takes a `pbs.twimg.com/media/` `<img>` (found under the pointer too, in case a cover layer lies on top) and walks up to the closest box whose links (`a[href]` / `[data-href]`) point to exactly one `/user/status/id`. photo list: react data on the img, else the embed service, else the photos on the card. the clicked photo is matched by its media key.
+- **real markup (checked dec 2026 on `/i/chat`):** the chat is drawn in an open shadow root, so `event.target` is only the host; the clicked element comes from `event.composedPath()[0]` and the pointer lookup uses that root's `elementsFromPoint`. a shared post is `a[href="https://x.com/<user>/status/<id>"]` around a `[data-testid=post-single-media]` tile (`role=button`) holding the `<img>`. not checked: shared posts with several photos, and photos sent directly in a chat (those stay with x).
+- **verified:** nothing on the real x. no dm markup could be inspected, so the shape in `tests/fixture_new.html` (card without `<article>`, status link as wrapper `data-href` or `<a>`, optional transparent cover over the photos) is an assumption, not a copy of x. needs a check in the real dms on both layouts.
+- **not done:** photos sent directly in a dm (not part of a post). x serves them from authenticated dm media urls, not `pbs.twimg.com/media/`; no way to open them in original size without guessing. they are left to x.
+- **places:** one helper `get_place()` maps the page to `dm` (`/messages`, `/i/chat`, plus the old client's `messageEntry` / `DmActivityContainer` test ids, unchecked), `media` (`/<user>/media`, search with `f=media`), `post` (`/<user>/status/<id>...`) or `timeline` (rest). settings `PLACE_*`, all on by default; an off place gets no click handling from us. the keyboard key `v` and the post button are not tied to places.
+
 ## open points
 
 - none from the logged-in check. the daily check (see [design doc](low-maintenance.md)) watches for x or cpft changes.
