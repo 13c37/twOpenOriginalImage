@@ -457,6 +457,22 @@ async def new_client(p):
         await pg.locator('#dm-shadow img').click(); got=await shown(pg,1); info=await viewer_post(pg)
         check(f'Q9 {path}: real chat markup (shadow root, absolute post link) opens the viewer', got==['222_1'] and info and info[0]=='https://x.com/spacex/status/222', (got,info))
         await close_viewer(pg)
+        # an overlay above a dm photo (x's reaction picker, menus): its click is its own, not a photo click
+        for card,where in [('#dm-b img','page'),('#dm-shadow img','shadow root')]:
+            await pg.evaluate("""([sel,inShadow])=>{const img=sel.includes('shadow')?document.querySelector('#dm-shadow').shadowRoot.querySelector('img'):document.querySelector(sel);
+              const r=img.getBoundingClientRect(),p=document.createElement('div');window.__picked=0;
+              p.className='picker';p.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:9`;
+              p.innerHTML='<span role="button">emoji</span>';p.addEventListener('click',()=>{window.__picked++});
+              (inShadow?img.getRootNode():document.body).appendChild(p)}""",[card,where=='shadow root'])
+            box=await pg.locator(card).bounding_box()
+            await pg.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2); await pg.wait_for_timeout(500)
+            picked=await ev(pg,'()=>window.__picked')
+            check(f'Q10 {path}: a click on an overlay above a dm photo ({where}) reaches the overlay, no viewer', picked==1 and not await viewer_open(pg), picked)
+            if await viewer_open(pg): await close_viewer(pg)
+            await ev(pg,"()=>{document.querySelectorAll('.picker').forEach(e=>e.remove());const s=document.querySelector('#dm-shadow').shadowRoot;s.querySelectorAll('.picker').forEach(e=>e.remove())}")
+        await pg.click('#dm-b img'); got=await shown(pg,1)
+        check(f'Q11 {path}: with the overlay gone the photo opens again', got==['222_1'], got)
+        await close_viewer(pg)
         check(f'Q7 {path}: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
     # photo in the card without data from react and the embed service: the photos on the card

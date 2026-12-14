@@ -49,6 +49,7 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 ### 0.1.58
 
 - the optional post button sits right after share (after xsave's download and xembed's copy button when those are installed) and takes share's size and colour, so it matches x in light, dim and dark.
+- in direct messages, a click on something drawn over a shared post's photo (x's reaction picker, menus) goes to that control again instead of opening the viewer.
 
 ### 0.1.57
 

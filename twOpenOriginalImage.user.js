@@ -5184,6 +5184,17 @@ function initialize( user_options ) {
         if ( ( ! img ) || img.classList.contains( SCRIPT_NAME + '_touched' ) || img.closest( '[data-twooi-click], [id^="' + SCRIPT_NAME + '_"]' ) ) {
             return null;
         }
+        // elementsFromPoint() also lists what lies under an overlay (x's reaction picker, menus, popovers): the photo counts
+        // only when everything stacked above it belongs to its own tile (x's click layers do), not to something drawn over it.
+        if ( ! ( target && target.closest && target.closest( NEW_X_PHOTO_IMG_SELECTOR ) ) ) {
+            const
+                tile = img.closest( 'a[href], [data-href], [role="link"], [data-testid="post-single-media"]' ) || img.parentElement,
+                above = point_elements.slice( 0, point_elements.indexOf( img ) );
+
+            if ( above.some( ( element ) => ! tile.contains( element ) ) ) {
+                return null;
+            }
+        }
         const get_status_ids = ( container ) => {
             const found = new Map(); // post id → user
             
