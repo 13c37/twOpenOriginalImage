@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.58
+
+- the optional post button sits right after share (after xsave's download and xembed's copy button when those are installed) and takes share's size and colour, so it matches x in light, dim and dark.
+
 ### 0.1.57
 
 - <kbd>c</kbd> in the viewer shows `[c]copying…` in amber the moment you press it, so you can switch away while the photo is copied; then `[c]copied` or `[c]copy failed` as before.

@@ -367,6 +367,18 @@ async def new_client(p):
     check('L8 post button hover: x\'s accent colour', c1=='rgb(120, 86, 255)', c1)
     check('L9 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
+    # ---- U: post button follows the shared x ui rules (order after share, share's look) ----
+    b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True)+'&siblings=1&shareicon=1',**new)
+    order=await ev(pg,"""()=>[...document.querySelector('#t222 [role=group]').children].map(c=>c.matches('.twOpenOriginalImageButton')?'open':c.matches('.xsave-btn')?'download':c.matches('.xembed-btn')?'embed':c.querySelector('[data-engagement-action=share]')?'share':'x')""")
+    check('U1 post button goes after share, xsave\'s download and xembed\'s copy', order[-4:]==['share','download','embed','open'], order)
+    look=await ev(pg,"""()=>{const b=document.querySelector('#t222 .twOpenOriginalImageButton button'),i=b.querySelector('svg');return [getComputedStyle(b).color,Math.round(b.getBoundingClientRect().height),Math.round(i.getBoundingClientRect().width)]}""")
+    check('U2 post button copies share\'s colour, hit area and icon size', look==['rgb(10, 20, 30)',40,22], look)
+    check('U3 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True),**new)
+    order=await ev(pg,"""()=>[...document.querySelector('#t222 [role=group]').children].map(c=>c.matches('.twOpenOriginalImageButton')?'open':c.querySelector('[data-engagement-action=share]')?'share':'x')""")
+    check('U4 without the other scripts: right after share', order[-2:]==['share','open'], order)
+    await b.close()
     for q,scheme,want in [('?light=1','dark','light'),('','light','dark')]:
         b,ctx,pg,st=await setup(p,q,color_scheme=scheme,**new)
         await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(800)
