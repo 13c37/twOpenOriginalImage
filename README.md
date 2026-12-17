@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.60
+
+- new setting "one photo at a time, slide sideways (carousel)", off by default: the viewer shows one photo per slide and slides between them with j/k, the arrow keys, the mouse wheel or a drag/swipe, instead of scrolling a long page. the photos next to the one on screen load first, so a slide doesn't wait for them. with reduced motion it jumps instead of sliding.
+
 ### 0.1.59
 
 - dragging a photo carousel with the mouse (new layout) no longer stutters when it comes to rest: it eases straight to the next photo in one motion, starting at the speed of the flick, instead of crawling a pixel at a time and then jumping back and forth for a frame.
