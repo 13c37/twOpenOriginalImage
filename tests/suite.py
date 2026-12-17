@@ -187,6 +187,27 @@ async def new_client(p):
     await ev(pg,"()=>document.querySelector('[data-href=\"/alice/status/333\"]').focus()")
     await pg.keyboard.press('v'); shots=await shown(pg,3)
     check('I3 new client: key v opens the focused post', shots==['333_1','444_1','444_2'], shots)
+    await close_viewer(pg)
+    # x's own layers (dialogs, menus, pickers) behave as without the script
+    layer="""(role)=>{const img=document.querySelector('#t222 img[src*="_1?"]'),r=img.getBoundingClientRect(),l=document.createElement('div');window.__picked=0;
+      l.id='xlayer';l.setAttribute('role',role);if(role=='dialog')l.setAttribute('aria-modal','true');
+      l.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:9;background:#fff`;
+      l.innerHTML='<div role="menuitem" tabindex="0">item</div>';l.addEventListener('click',()=>{window.__picked++});document.body.appendChild(l)}"""
+    for role in ['dialog','menu']:
+        await pg.evaluate(layer,role)
+        box=await pg.locator('#t222 img[src*="_1?"]').bounding_box()
+        await pg.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2); await pg.wait_for_timeout(500)
+        picked=await ev(pg,'()=>window.__picked')
+        check(f'X1 an x {role} over a timeline photo gets the click, no viewer', picked==1 and not await viewer_open(pg), picked)
+        if await viewer_open(pg): await close_viewer(pg)
+        await ev(pg,"()=>document.querySelector('#xlayer [role=menuitem]').focus()")
+        await pg.keyboard.press('v'); await pg.wait_for_timeout(600)
+        check(f'X2 key v while an x {role} is open: no viewer', not await viewer_open(pg))
+        if await viewer_open(pg): await close_viewer(pg)
+        await ev(pg,"()=>document.querySelector('#xlayer').remove()")
+    await ev(pg,"()=>document.querySelector('[data-href=\"/alice/status/333\"]').focus()")
+    await pg.keyboard.press('v'); shots=await shown(pg,3)
+    check('X3 with the layer gone, key v works again', shots==['333_1','444_1','444_2'], shots)
     check('I4 new client: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
@@ -367,6 +388,18 @@ async def new_client(p):
     check('L8 post button hover: x\'s accent colour', c1=='rgb(120, 86, 255)', c1)
     check('L9 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
+    # ---- U: post button follows the shared x ui rules (order after share, share's look) ----
+    b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True)+'&siblings=1&shareicon=1',**new)
+    order=await ev(pg,"""()=>[...document.querySelector('#t222 [role=group]').children].map(c=>c.matches('.twOpenOriginalImageButton')?'open':c.matches('.xsave-btn')?'download':c.matches('.xembed-btn')?'embed':c.querySelector('[data-engagement-action=share]')?'share':'x')""")
+    check('U1 post button goes after share, xsave\'s download and xembed\'s copy', order[-4:]==['share','download','embed','open'], order)
+    look=await ev(pg,"""()=>{const b=document.querySelector('#t222 .twOpenOriginalImageButton button'),i=b.querySelector('svg');return [getComputedStyle(b).color,Math.round(b.getBoundingClientRect().height),Math.round(i.getBoundingClientRect().width)]}""")
+    check('U2 post button copies share\'s colour, hit area and icon size', look==['rgb(10, 20, 30)',40,22], look)
+    check('U3 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+    b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True),**new)
+    order=await ev(pg,"""()=>[...document.querySelector('#t222 [role=group]').children].map(c=>c.matches('.twOpenOriginalImageButton')?'open':c.querySelector('[data-engagement-action=share]')?'share':'x')""")
+    check('U4 without the other scripts: right after share', order[-2:]==['share','open'], order)
+    await b.close()
     for q,scheme,want in [('?light=1','dark','light'),('','light','dark')]:
         b,ctx,pg,st=await setup(p,q,color_scheme=scheme,**new)
         await ev(pg,"()=>__menu[0].f()"); await pg.wait_for_timeout(800)
@@ -444,6 +477,23 @@ async def new_client(p):
         check(f'Q6 {path}: a photo that belongs to no post is left alone', not await viewer_open(pg))
         await pg.locator('#dm-shadow img').click(); got=await shown(pg,1); info=await viewer_post(pg)
         check(f'Q9 {path}: real chat markup (shadow root, absolute post link) opens the viewer', got==['222_1'] and info and info[0]=='https://x.com/spacex/status/222', (got,info))
+        await close_viewer(pg)
+        # an overlay above a dm photo (x's reaction picker, menus): its click is its own, not a photo click
+        for card,where,kind in [('#dm-b img','page','picker'),('#dm-shadow img','shadow root','picker'),('#dm-b img','page','dialog')]:
+            await pg.evaluate("""([sel,inShadow,kind])=>{const img=sel.includes('shadow')?document.querySelector('#dm-shadow').shadowRoot.querySelector('img'):document.querySelector(sel);
+              const r=img.getBoundingClientRect(),p=document.createElement('div');window.__picked=0;
+              p.className='picker';p.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:9`;
+              if(kind=='dialog'){p.setAttribute('role','dialog');p.setAttribute('aria-modal','true')}
+              p.innerHTML='<span role="button">emoji</span>';p.addEventListener('click',()=>{window.__picked++});
+              (inShadow?img.getRootNode():document.body).appendChild(p)}""",[card,where=='shadow root',kind])
+            box=await pg.locator(card).bounding_box()
+            await pg.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2); await pg.wait_for_timeout(500)
+            picked=await ev(pg,'()=>window.__picked')
+            check(f'Q10 {path}: a click on an x {kind} above a dm photo ({where}) reaches the overlay, no viewer', picked==1 and not await viewer_open(pg), picked)
+            if await viewer_open(pg): await close_viewer(pg)
+            await ev(pg,"()=>{document.querySelectorAll('.picker').forEach(e=>e.remove());const s=document.querySelector('#dm-shadow').shadowRoot;s.querySelectorAll('.picker').forEach(e=>e.remove())}")
+        await pg.click('#dm-b img'); got=await shown(pg,1)
+        check(f'Q11 {path}: with the overlay gone the photo opens again', got==['222_1'], got)
         await close_viewer(pg)
         check(f'Q7 {path}: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
