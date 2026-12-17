@@ -50,6 +50,7 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 - the optional post button sits right after share (after xsave's download and xembed's copy button when those are installed) and takes share's size and colour, so it matches x in light, dim and dark.
 - in direct messages, a click on something drawn over a shared post's photo (x's reaction picker, menus) goes to that control again instead of opening the viewer.
+- key v does nothing while one of x's own dialogs or menus is open, so it no longer opens a post underneath (x's photo viewer still works).
 
 ### 0.1.57
 

@@ -4982,6 +4982,15 @@ function initialize( user_options ) {
                 target_tweet = top_articles.find( ( article ) => get_button( article ) );
             }
             button = get_button( target_tweet );
+
+            // x's own layers (dialogs, menus, pickers) behave as without the script: while one is open, v doesn't reach
+            // through it to a post underneath. x's photo viewer (/status/<id>/photo/N) shows the post v opens, so it stays.
+            const x_layer = to_array( d.querySelectorAll( '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]' ) )
+                .find( ( layer ) => ( 0 < layer.getClientRects().length ) && ( ! layer.closest( '[id^="' + SCRIPT_NAME + '_"], [data-twooi-click]' ) ) );
+
+            if ( x_layer && ( ! /\/status\/\d+\/(?:photo|video)\/\d+/.test( location.pathname ) ) && ! ( target_tweet && x_layer.contains( target_tweet ) ) ) {
+                return;
+            }
         }
         else if ( is_react_twitter() ) {
             // TODO: React 版 Twitter の Gallery 表示には未対応
