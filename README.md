@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.59
+
+- dragging a photo carousel with the mouse (new layout) no longer stutters when it comes to rest: it eases straight to the next photo in one motion, starting at the speed of the flick, instead of crawling a pixel at a time and then jumping back and forth for a frame.
+
 ### 0.1.58
 
 - the optional post button sits right after share (after xsave's download and xembed's copy button when those are installed) and takes share's size and colour, so it matches x in light, dim and dark.
