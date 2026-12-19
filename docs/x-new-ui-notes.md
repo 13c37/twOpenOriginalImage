@@ -108,6 +108,11 @@ checked on x.com logged in (new layout) while building xembed:
 - **not done:** photos sent directly in a dm (not part of a post). x serves them from authenticated dm media urls, not `pbs.twimg.com/media/`; no way to open them in original size without guessing. they are left to x.
 - **places:** one helper `get_place()` maps the page to `dm` (`/messages`, `/i/chat`, plus the old client's `messageEntry` / `DmActivityContainer` test ids, unchecked), `media` (`/<user>/media`, search with `f=media`), `post` (`/<user>/status/<id>...`) or `timeline` (rest). settings `PLACE_*`, all on by default; an off place gets no click handling from us. the keyboard key `v` and the post button are not tied to places.
 
+## media tab and the embed service (0.1.61, 19 dec 2026)
+- a profile's media tab (`UserPhotoTimeline`) is `ul > li > div[role=list] > div[role=listitem] > div[role=link] > a[href=".../status/<id>/photo/1"] > img.size-full.object-cover`: one tile per post, only the first photo, no `<article>`, and the multi-photo badge is an `svg` in the tile.
+- the tile's react props hold relay fragment refs (`tweet: { __fragments, __id }`), not post objects. the whole post sits in x's relay store: walk the fiber up (about 350 levels) to a provider whose props (or `props.value`) have `getStore()`, then `getStore().getSource().get( btoa( 'Tweet:' + id ) )`; its `media_entities2.__refs` point to records with `type` and `media_url_https`.
+- `cdn.syndication.twimg.com/tweet-result` answers 403 `{"error":"Forbidden."}` to every post (also with the embed widget's features and referer). treat it as a last resort, never as the only source.
+
 ## open points
 
 - none from the logged-in check. the daily check (see [design doc](low-maintenance.md)) watches for x or cpft changes.

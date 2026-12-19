@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.61
+
+- clicking a photo on a profile's media tab opens the viewer again instead of x's own: the photos of the post are read from the page, so it works even though x's embed service now refuses requests. if no photo list can be found, the clicked photo opens on its own.
+
 ### 0.1.60
 
 - new setting "one photo at a time, slide sideways (carousel)", off by default: the viewer shows one photo per slide and slides between them with j/k, the arrow keys, the mouse wheel or a drag/swipe, instead of scrolling a long page. the photos next to the one on screen load first, so a slide doesn't wait for them. with reduced motion it jumps instead of sliding.
