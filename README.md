@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.62
+
+- shorter, lowercase script description.
+
 ### 0.1.61
 
 - clicking a photo on a profile's media tab opens the viewer again instead of x's own: the photos of the post are read from the page, so it works even though x's embed service now refuses requests. if no photo list can be found, the clicked photo opens on its own.
