@@ -644,6 +644,53 @@ async def carousel(p):
     check('V20 carousel: reduced motion jumps without animation', tr=='0s' and x==-1280, (tr,x))
     await b.close()
 
+async def nav(p):
+    """the "Scripts" entry in x's left nav (xtweaks docs/x-ui-rules.md, rule 10; the same checks as xtweaks' tests/nav)."""
+    nav = {'fixture': 'nav_fixture.html'}
+    E = '[data-13c37-settings]'
+    panel = "()=>{const f=document.querySelector('iframe[id$=Config]');return !!f&&getComputedStyle(f).display!='none'}"
+    close = "()=>document.dispatchEvent(new CustomEvent('13c37:settings-open'))"
+    for layout in ('new', 'old'):
+        b,ctx,pg,st=await setup(p,f'?layout={layout}',**nav)
+        got=await ev(pg,"""()=>{const e=document.querySelector('[data-13c37-settings]'),more=e&&e.nextElementSibling;
+            return e&&{n:document.querySelectorAll('[data-13c37-settings]').length,next:more.getAttribute('aria-label'),label:e.getAttribute('aria-label'),
+            text:e.textContent.trim(),tag:e.tagName,icon:e.querySelector('svg path').getAttribute('d').length>100,popup:e.hasAttribute('aria-haspopup'),
+            ids:e.querySelectorAll('[id]').length+e.hasAttribute('id')+e.querySelectorAll('[data-testid]').length+e.hasAttribute('data-testid'),moreText:more.textContent.trim()}}""")
+        check(f'N1 {layout}: one "Scripts" entry right above x\'s More, a copy of it with a gear', got=={'n':1,'next':'More menu items','label':'Scripts','text':'Scripts','tag':'BUTTON','icon':True,'popup':False,'ids':0,'moreText':'More'}, got)
+        await pg.click(E); await pg.wait_for_timeout(800)
+        got=[await ev(pg,panel), await ev(pg,"()=>!!document.querySelector('[data-13c37-menu]')"), await ev(pg,'__more')]
+        check(f'N2 {layout}: only this script on the page: a click opens its settings at once, x\'s More stays shut', got==[True,False,0], got)
+        await ev(pg,close); await ev(pg,"()=>renderNav()"); await pg.wait_for_timeout(150)
+        got=await ev(pg,"()=>[document.querySelectorAll('[data-13c37-settings]').length,document.querySelector('[data-13c37-settings]')?.nextElementSibling?.getAttribute('aria-label')]")
+        check(f'N3 {layout}: x renders its nav again: the entry comes back, once', got==[1,'More menu items'], got)
+        check(f'N4 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+
+        b,ctx,pg,st=await setup(p,f'?layout={layout}&other=1',**nav)
+        await pg.click(E); await pg.wait_for_timeout(100)
+        got=await ev(pg,"""()=>{const m=document.querySelector('[data-13c37-menu]');return m&&{rows:[...m.querySelectorAll('[role=menuitem]')].map(r=>r.textContent),
+            above:m.getBoundingClientRect().bottom<=document.querySelector('[data-13c37-settings]').getBoundingClientRect().top}}""")
+        check(f'N5 {layout}: two scripts: a click opens a menu above the entry with both, in order', got=={'rows':['twooi','xtweaks'],'above':True} and not await ev(pg,panel), got)
+        await pg.click('[data-13c37-menu] >> text=twooi'); await pg.wait_for_timeout(800)
+        got=[await ev(pg,panel), await ev(pg,"()=>!!document.querySelector('[data-13c37-menu]')")]
+        check(f'N6 {layout}: the twooi row opens its settings and closes the menu', got==[True,False], got)
+        await ev(pg,close); await pg.wait_for_timeout(300)
+        menu="()=>!!document.querySelector('[data-13c37-menu]')"
+        await pg.click(E); await pg.wait_for_timeout(50); await pg.keyboard.press('Escape'); m1=await ev(pg,menu)
+        await pg.click(E); await pg.wait_for_timeout(50); await pg.mouse.click(900,600); m2=await ev(pg,menu)
+        await pg.click(E); await pg.wait_for_timeout(50); await pg.click(E); m3=await ev(pg,menu)
+        check(f'N7 {layout}: esc, a click elsewhere and the entry again close the menu', [m1,m2,m3]==[False,False,False], [m1,m2,m3])
+        await pg.click(E); await pg.click('[data-13c37-menu] >> text=xtweaks'); await pg.wait_for_timeout(100)
+        got=[await ev(pg,'__other'), await ev(pg,panel)]
+        check(f'N8 {layout}: the other script\'s row is its own', got==[1,False], got)
+        check(f'N9 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+
+    b,ctx,pg,st=await setup(p,'?layout=new&pre=1',**nav)
+    got=await ev(pg,"()=>document.querySelectorAll('[data-13c37-settings]').length")
+    check('N10 another script\'s entry is used, not doubled', got==1, got)
+    await b.close()
+
 async def main():
   async with async_playwright() as p:
     # ---- A: 20-photo post, dark ----
@@ -843,6 +890,9 @@ async def main():
 
     # ---- F to J: x's redesigned web client ----
     await new_client(p)
+
+    # ---- N: the settings entry in x's nav ----
+    await nav(p)
   n=sum(ok for _,ok in R); print(f'\n{n}/{len(R)} passed')
   return n==len(R)
 
