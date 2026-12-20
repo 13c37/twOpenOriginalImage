@@ -115,4 +115,4 @@ checked on x.com logged in (new layout) while building xembed:
 
 ## open points
 
-- none from the logged-in check. the daily check (see [design doc](low-maintenance.md)) watches for x or cpft changes.
+- none from the logged-in check. the weekly check (see [design doc](low-maintenance.md)) watches for x or cpft changes.
