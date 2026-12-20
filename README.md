@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.63
+
+- lighter script description.
+
 ### 0.1.62
 
 - shorter, lowercase script description.
