@@ -15,8 +15,8 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
   - old: `/responsive-web/client-web(-legacy)?/main.*.js`
   
   it doesn't use feature flags or `data-testid` for this. it skips non-app pages (`/account/access`, `/i/oauth2/authorize`, tos / privacy). opening `/i/xweb` forces the new ui for the current tab only ([`script.js#L14723`](https://github.com/insin/control-panel-for-twitter/blob/099e7e368a6683b4dc80a687de77e7bca3a3bb85/script.js#L14723), the release notes say the same).
-- **checked on x.com (logged out, 28 nov):** `<html lang dir data-app-language data-app-env="prod" data-app-version="…">`, no `#react-root`, entry script `abs.twimg.com/x-web/x-web/entry-client-logged-out-….js`.
-- **ours (0.1.41):** entry script first, then the old signals (no `#react-root` plus `<html data-app-version>`), decided once at start. x serves one client per page load, so deciding once is enough.
+- **checked on x.com (logged out, 28 nov):** `<html lang dir data-app-language data-app-env="prod" data-app-version="…">`, no `#react-root`, entry script `abs.twimg.com/x-web/x-web/entry-client-logged-out-….js`. **21 dec:** `data-app-env` and `data-app-version` are gone, the entry script is the same.
+- **ours (0.1.41):** entry script first, then the old signals (no `#react-root` plus `<html data-app-version>`), decided once at start. x serves one client per page load, so deciding once is enough. since x dropped `data-app-version` only the entry script finds the new client.
 
 ## 2. selectors cpft uses on the new ui
 
@@ -50,7 +50,7 @@ cpft calls the new client **xweb** and the old react native web client **rweb**.
 
 | area | before | risk on new ui | 0.1.41 |
 |---|---|---|---|
-| client detection | no `#react-root` + `<html data-app-version>` | high: if x drops either attribute, every new-ui path is off | entry script first (cpft's idea), old signals as fallback |
+| client detection | no `#react-root` + `<html data-app-version>` | high: if x drops either attribute, every new-ui path is off | entry script first (cpft's idea); the old signals no longer match since x dropped `data-app-version` (21 dec) |
 | photo ↔ link pairing | link must be a direct child of an ancestor of the `<img>`; img = first `<img>` under the link's parent | medium: wrong pairing or duplicate photo 1 if the carousel puts links straight into the scroller or wraps them | pair through the closest box with exactly one photo link; an `<img>` inside its link works too |
 | theme | computed body background on every scan | low: correct today (`body{background:var(--x-bg-primary)}`, light by default), but forces a style read 10× a second | `<html data-theme>`, computed colour only as fallback |
 | post button colours | hard-coded old-twitter greys / blue | low: fine, but ignores x's accent colour | x tokens (`--x-fg-secondary`, `--x-fg-brand`, `--x-font-sans`) with the old values as fallback |
