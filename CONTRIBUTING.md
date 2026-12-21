@@ -45,7 +45,7 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 
 ### x's two layouts
 
-x serves the old react native client (`#react-root`, `data-testid`) or the new one (`<html data-app-version>`, entry script `abs.twimg.com/x-web/x-web/entry-client*.js`, no `data-testid`). both must keep working. notes and selectors: [docs/x-new-ui-notes.md](docs/x-new-ui-notes.md).
+x serves the old react native client (`#react-root`, `data-testid`) or the new one (entry script `abs.twimg.com/x-web/x-web/entry-client*.js`, no `data-testid`). both must keep working. notes and selectors: [docs/x-new-ui-notes.md](docs/x-new-ui-notes.md).
 
 ### testing setup
 
