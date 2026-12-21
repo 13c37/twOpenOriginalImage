@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Home / X</title>
+<!-- x's left nav for the settings entry (copy of xtweaks' tests/nav/fixture.html, plus this suite's GM shims). ?layout=new: x-web (dec 2026: <nav aria-label="Primary">, the home link,
+     the base-ui "More menu items" button with its icon and label spans). ?layout=old: the old layout
+     (header nav[role=navigation], data-testid AppTabBar_*). x's More counts its clicks in window.__more. -->
+<style>
+body { margin: 0; background: #fff; font: 15px sans-serif; }
+nav { display: flex; flex-direction: column; width: 260px; }
+nav > a, nav > button { display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 12px; border: 0; background: none; color: #0f1419; text-decoration: none; font: inherit; }
+svg { width: 26px; height: 26px; }
+</style>
+<script>
+window.GM_info={script:{version:'TEST',homepage:''}};window.__menu=[];window.__nav=[];
+const Q=new URLSearchParams(location.search);window.__xhr=[];window.__zip=[];
+window.GM={getValue:async(k,d)=>(Q.get('cfg')&&/Config$/.test(k))?Q.get('cfg'):d,setValue:async()=>{},registerMenuCommand:(n,f)=>__menu.push({n,f})};
+window.GM_getValue=()=>undefined;window.GM_setValue=()=>{};window.GM_xmlhttpRequest=(o)=>{__xhr.push(o.url);if(o.responseType=='blob'){fetch(o.url).then(async r=>o.onload({status:r.status,response:await r.blob()}),()=>o.onerror({}));return;}const m=/tweet-result\?id=(\d+)/.exec(o.url);if(m&&o.onload){const n=m[1]=='111'?20:0;const body=Q.get('nosyn')?'{}':JSON.stringify({mediaDetails:Array.from({length:n},(_,i)=>({type:'photo',media_url_https:`https://pbs.twimg.com/media/${m[1]}_${i+1}.jpg`}))});setTimeout(()=>o.onload({status:200,responseText:body}),50);}};window.GM_download=()=>{};window.JSZip=function(){this.file=(n)=>{__zip.push(n);return this};this.folder=()=>this;this.generateAsync=()=>new Promise(()=>{});};window.saveAs=()=>{};
+// stands in for x's own click handling (its photo viewer / post navigation)
+document.addEventListener('click',(e)=>{const t=e.target.closest('a[href],[data-href]');if(t){__nav.push(t.getAttribute('href')||t.getAttribute('data-href'));e.preventDefault();}});
+</script>
+<script>
+// ?other=1: another 13c37 script answers the menu event with its own row. ?pre=1: one of them added the entry first
+if (Q.get('other')) document.addEventListener('13c37:settings-menu', () => {
+  const menu = document.querySelector('[data-13c37-menu]');
+  if (!menu) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = 'xtweaks';
+  b.onclick = () => { menu.remove(); window.__other = (window.__other || 0) + 1; };
+  menu.append(b);
+});
+</script><script src="https://local.test/gm_config.js"></script></head>
+<body><div id="react-root"></div>
+<script>
+const old = new URLSearchParams(location.search).get('layout') === 'old';
+window.__more = 0;
+const icon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" data-icon="icon-more-dots-hor-circle"><path d="M3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0z"/></svg>`;
+window.renderNav = () => {
+  document.getElementById('react-root').innerHTML = old
+    ? `<header role="banner"><nav role="navigation" aria-label="Primary">
+        <a href="/home" data-testid="AppTabBar_Home_Link" aria-label="Home"><div><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></div><div dir="ltr"><span>Home</span></div></a>
+        <a href="/i/bookmarks" data-testid="AppTabBar_Bookmarks_Link" aria-label="Bookmarks"><div><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></div><div dir="ltr"><span>Bookmarks</span></div></a>
+        <button type="button" data-testid="AppTabBar_More_Menu" aria-label="More menu items" aria-haspopup="menu" aria-expanded="false" role="button"><div>${icon}</div><div dir="ltr"><span>More</span></div></button>
+      </nav></header>`
+    : `<nav aria-label="Primary">
+        <a href="/home" aria-label="Home" id="base-ui-_r_1_"><span><span aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></span></span><span aria-hidden="true"><span data-label="Home">Home</span></span></span></a>
+        <a href="/i/history" aria-label="History" id="base-ui-_r_2_"><span><span aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></span></span><span aria-hidden="true"><span data-label="History">History</span></span></span></a>
+        <button type="button" aria-label="More menu items" aria-haspopup="menu" aria-expanded="false" id="base-ui-_r_v_" data-slot="xds-menu-trigger"><span><span aria-hidden="true"><span>${icon}</span></span><span aria-hidden="true"><span data-label="More">More</span></span></span></button>
+      </nav>`;
+  // x's More reacts through its own listener, which a copy doesn't carry
+  document.querySelector('nav button').addEventListener('click', () => window.__more++);
+};
+// x renders the nav after the app starts
+setTimeout(() => {
+  renderNav();
+  if (!Q.get('pre')) return;
+  const e = document.createElement('button'); e.setAttribute('data-13c37-settings', ''); e.textContent = 'Scripts';
+  document.querySelector('nav button').before(e);
+}, 100);
+</script>
+<script src="https://local.test/script.user.js"></script></body></html>
