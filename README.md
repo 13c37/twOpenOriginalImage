@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.67
+
+- fix: on the new layout, posts without any reply, repost or like had no open image button, `v` opened another post, and a click on a quoted photo left out the outer post.
+
 ### 0.1.66
 
 - settings open from **scripts** in x's more menu now, right above settings and privacy, instead of x's left nav. new icons, and the list of several scripts looks like x's own menus.

@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.66
+// @version         0.1.67
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -4342,8 +4342,13 @@ function initialize( user_options ) {
                 all_img_urls = [];
             
             if ( is_new_x_client() ) {
-                // the post's own action bar (reply / repost / like ...), not the one of a nested post
-                action_list = [ ... tweet.querySelectorAll( '[role="group"]' ) ].find( group => ( group.closest( 'article' ) === tweet ) && group.querySelector( '[data-engagement-action="reply"]' ) ) || null;
+                // the post's own action bar (reply / repost / like ...), not the one of a nested post. x makes it a role=group only
+                // once the post has a reply, repost or like, before that it is a plain div around the buttons
+                const
+                    reply_button = [ ... tweet.querySelectorAll( '[data-engagement-action="reply"]' ) ].find( ( element ) => element.closest( 'article' ) === tweet ),
+                    group = reply_button && reply_button.closest( '[role="group"]' );
+
+                action_list = ( group && tweet.contains( group ) ) ? group : ( reply_button ? reply_button.parentElement : null );
             }
             else if ( is_react_page() ) {
                 if ( ! action_list ) {
