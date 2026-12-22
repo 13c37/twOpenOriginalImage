@@ -668,50 +668,72 @@ async def carousel(p):
     await b.close()
 
 async def nav(p):
-    """the "Scripts" entry in x's left nav (xtweaks docs/x-ui-rules.md, rule 10; the same checks as xtweaks' tests/nav)."""
+    """the "Scripts" entry in x's More menu (xtweaks docs/x-ui-rules.md, rule 10; the same checks as xtweaks' tests/nav)."""
     nav = {'fixture': 'nav_fixture.html'}
-    E = '[data-13c37-settings]'
+    MORE, E, LIST, XMENU = 'nav button[aria-haspopup]', '[data-x-menu] [data-13c37-settings]', '[data-13c37-menu]', '[data-x-menu]'
     panel = "()=>{const f=document.querySelector('iframe[id$=Config]');return !!f&&getComputedStyle(f).display!='none'}"
     close = "()=>document.dispatchEvent(new CustomEvent('13c37:settings-open'))"
+    rows = "()=>[...document.querySelectorAll('[data-x-menu] [role=menuitem]')].filter(r=>r.offsetHeight).map(r=>r.textContent.trim())"
+    focus = "()=>document.activeElement.textContent.trim()"
+    want = ['Lists', 'Create your Space', 'Scripts', 'Settings and privacy']
+    async def has(s): return await pg.locator(s).count()>0
+    async def more(): await pg.click(MORE); await pg.wait_for_selector(E, timeout=3000)
+    async def scripts(): await more(); await pg.click(E); await pg.wait_for_timeout(300)
     for layout in ('new', 'old'):
         b,ctx,pg,st=await setup(p,f'?layout={layout}',**nav)
-        got=await ev(pg,"""()=>{const e=document.querySelector('[data-13c37-settings]'),more=e&&e.nextElementSibling;
-            return e&&{n:document.querySelectorAll('[data-13c37-settings]').length,next:more.getAttribute('aria-label'),label:e.getAttribute('aria-label'),
-            text:e.textContent.trim(),tag:e.tagName,icon:e.querySelector('svg path').getAttribute('d').length>100,popup:e.hasAttribute('aria-haspopup'),
-            ids:e.querySelectorAll('[id]').length+e.hasAttribute('id')+e.querySelectorAll('[data-testid]').length+e.hasAttribute('data-testid'),moreText:more.textContent.trim()}}""")
-        check(f'N1 {layout}: one "Scripts" entry right above x\'s More, a copy of it with a gear', got=={'n':1,'next':'More menu items','label':'Scripts','text':'Scripts','tag':'BUTTON','icon':True,'popup':False,'ids':0,'moreText':'More'}, got)
+        await more()
+        got=await ev(pg,"""()=>{const e=document.querySelector('[data-x-menu] [data-13c37-settings]'),x=document.querySelector('[data-x-menu] a[href="/settings"]'),all=[e,...e.querySelectorAll('*')];
+            return {nav:document.querySelectorAll('nav [data-13c37-settings]').length,role:e.getAttribute('role'),
+            kept:all.filter(el=>el.id||el.dataset.testid||el.hasAttribute('href')||el.dataset.icon).length,
+            icon:e.querySelector('svg path').getAttribute('d')!==x.querySelector('svg path').getAttribute('d'),x:x.textContent.trim()}}""")
+        r=await ev(pg,rows)
+        check(f'N1 {layout}: one "Scripts" row in x\'s More menu, right above settings, with its own icon and no link; none in the nav', r==want and got=={'nav':0,'role':'menuitem','kept':0,'icon':True,'x':'Settings and privacy'}, (r,got))
+        await ev(pg,"()=>renderRows()"); await pg.wait_for_timeout(100); r=await ev(pg,rows)
+        check(f'N2 {layout}: x renders its rows again: the entry comes back, once', r==want, r)
         await pg.click(E); await pg.wait_for_timeout(800)
-        got=[await ev(pg,panel), await ev(pg,"()=>!!document.querySelector('[data-13c37-menu]')"), await ev(pg,'__more')]
-        check(f'N2 {layout}: only this script on the page: a click opens its settings at once, x\'s More stays shut', got==[True,False,0], got)
-        await ev(pg,close); await ev(pg,"()=>renderNav()"); await pg.wait_for_timeout(150)
-        got=await ev(pg,"()=>[document.querySelectorAll('[data-13c37-settings]').length,document.querySelector('[data-13c37-settings]')?.nextElementSibling?.getAttribute('aria-label')]")
-        check(f'N3 {layout}: x renders its nav again: the entry comes back, once', got==[1,'More menu items'], got)
-        check(f'N4 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        got=[await ev(pg,panel), await has(LIST), await has(XMENU), await ev(pg,'__nav')]
+        check(f'N3 {layout}: only this script on the page: a click closes x\'s menu and opens the settings at once, x goes nowhere', got==[True,False,False,[]], got)
+        await ev(pg,close); await pg.wait_for_timeout(300); await more(); r=await ev(pg,rows)
+        check(f'N5 {layout}: More opened again: the entry is there, once', r==want, r)
+        await pg.click('[data-x-menu] a[href="/settings"]'); got=await ev(pg,'__nav')
+        check(f'N6 {layout}: x\'s own settings row still works', '/settings' in got, got)
+        check(f'N7 {layout}: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
 
         b,ctx,pg,st=await setup(p,f'?layout={layout}&other=1',**nav)
-        await pg.click(E); await pg.wait_for_timeout(100)
-        got=await ev(pg,"""()=>{const m=document.querySelector('[data-13c37-menu]');return m&&{rows:[...m.querySelectorAll('[role=menuitem]')].map(r=>r.textContent),
-            above:m.getBoundingClientRect().bottom<=document.querySelector('[data-13c37-settings]').getBoundingClientRect().top}}""")
-        check(f'N5 {layout}: two scripts: a click opens a menu above the entry with both, in order', got=={'rows':['twooi','xtweaks'],'above':True} and not await ev(pg,panel), got)
-        await pg.click('[data-13c37-menu] >> text=twooi'); await pg.wait_for_timeout(800)
-        got=[await ev(pg,panel), await ev(pg,"()=>!!document.querySelector('[data-13c37-menu]')")]
-        check(f'N6 {layout}: the twooi row opens its settings and closes the menu', got==[True,False], got)
+        await more()
+        box=await ev(pg,"()=>{const {left,bottom}=document.querySelector('[data-x-menu]').getBoundingClientRect();return {left,bottom}}")
+        await pg.click(E); await pg.wait_for_timeout(300)
+        got=await pg.evaluate("""(box)=>{const m=document.querySelector('[data-13c37-menu]');if(!m)return null;const at=m.getBoundingClientRect(),rows=[...m.querySelectorAll('[role=menuitem]')];
+            const text=r=>{const g=document.createRange();g.selectNodeContents(r.lastChild);return Math.round(g.getBoundingClientRect().left)};
+            return {rows:rows.map(r=>r.textContent),corner:Math.abs(at.left-box.left)<1&&Math.abs(at.bottom-box.bottom)<1,icon:!!rows[0].querySelector('svg path'),aligned:new Set(rows.map(text)).size===1}}""", box)
+        check(f'N8 {layout}: two scripts: the list opens where x\'s menu was, in order, labels in line with and without an icon', got=={'rows':['twooi','xtweaks'],'corner':True,'icon':True,'aligned':True} and not await ev(pg,panel) and not await has(XMENU), got)
+        at=[await ev(pg,focus)]
+        for key in ('ArrowDown','ArrowDown','ArrowUp'): await pg.keyboard.press(key); at.append(await ev(pg,focus))
+        check(f'N9 {layout}: the list has the focus and the arrow keys walk it', at==['twooi','xtweaks','twooi','xtweaks'], at)
+        await pg.click(LIST+' >> text=twooi'); await pg.wait_for_timeout(800)
+        got=[await ev(pg,panel), await has(LIST)]
+        check(f'N10 {layout}: the twooi row opens its settings and closes the list', got==[True,False], got)
         await ev(pg,close); await pg.wait_for_timeout(300)
-        menu="()=>!!document.querySelector('[data-13c37-menu]')"
-        await pg.click(E); await pg.wait_for_timeout(50); await pg.keyboard.press('Escape'); m1=await ev(pg,menu)
-        await pg.click(E); await pg.wait_for_timeout(50); await pg.mouse.click(900,600); m2=await ev(pg,menu)
-        await pg.click(E); await pg.wait_for_timeout(50); await pg.click(E); m3=await ev(pg,menu)
-        check(f'N7 {layout}: esc, a click elsewhere and the entry again close the menu', [m1,m2,m3]==[False,False,False], [m1,m2,m3])
-        await pg.click(E); await pg.click('[data-13c37-menu] >> text=xtweaks'); await pg.wait_for_timeout(100)
+        await scripts(); await pg.keyboard.press('Escape'); m1=await has(LIST)
+        await scripts(); await pg.mouse.click(900,600); m2=await has(LIST)
+        check(f'N11 {layout}: esc and a click elsewhere close the list', [m1,m2]==[False,False], [m1,m2])
+        await scripts(); await pg.click(LIST+' >> text=xtweaks'); await pg.wait_for_timeout(100)
         got=[await ev(pg,'__other'), await ev(pg,panel)]
-        check(f'N8 {layout}: the other script\'s row is its own', got==[1,False], got)
-        check(f'N9 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        check(f'N12 {layout}: the other script\'s row is its own', got==[1,False], got)
+        await more(); at=[]
+        for key in ('ArrowDown','ArrowDown','ArrowDown','ArrowDown','ArrowUp','ArrowUp','ArrowDown'): await pg.keyboard.press(key); at.append(await ev(pg,focus))
+        await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        got=[await has(LIST), await has(XMENU)]
+        check(f'N13 {layout}: arrow keys walk x\'s menu with the entry in place, enter opens it', at==[want[i] for i in (0,1,2,3,2,1,2)] and got==[True,False], (at,got))
+        check(f'N14 {layout}: no page errors', not st['errs'], st['errs'][:2])
         await b.close()
 
-    b,ctx,pg,st=await setup(p,'?layout=new&pre=1',**nav)
-    got=await ev(pg,"()=>document.querySelectorAll('[data-13c37-settings]').length")
-    check('N10 another script\'s entry is used, not doubled', got==1, got)
+    # a script from before the move is installed too and keeps adding its entry to the nav
+    b,ctx,pg,st=await setup(p,'?layout=new&older=1',**nav)
+    await more()
+    got=[await ev(pg,"()=>getComputedStyle(document.querySelector('nav [data-13c37-settings]')).display"), await ev(pg,rows)]
+    check('N15 an older script\'s entry in the nav is hidden, the one in More is there', got==['none',want], got)
     await b.close()
 
 async def main():
