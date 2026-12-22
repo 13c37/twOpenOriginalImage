@@ -38,7 +38,7 @@ in the viewer: <kbd>j</kbd> / <kbd>k</kbd> next / previous · <kbd>d</kbd> downl
 
 settings: **scripts** in x's left nav, right above more (or the userscript manager menu → **settings**); with more than one 13c37 script installed, **scripts** lists them and **twooi** opens this one. under *where* you pick the places where a click opens the viewer: timeline, post pages, media tab and photo grids, direct messages. theme (dark / light / auto, which follows x) is under *general*.
 
-<img src="docs/settings.png" alt="settings window" width="720">
+<img src="docs/settings.webp" alt="the twOpenOriginalImage settings panel" width="300">
 
 ## troubleshooting
 
