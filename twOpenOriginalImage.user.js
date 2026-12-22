@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.64
+// @version         0.1.65
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -1438,6 +1438,13 @@ function copy_image_to_clipboard( img_url_or_promise ) {
 } // end of copy_image_to_clipboard()
 
 
+function alert_failed_downloads( img_urls ) {
+    if ( img_urls.length ) {
+        alert( 'Download failure:\n' + img_urls.join( '\n' ) );
+    }
+} // end of alert_failed_downloads()
+
+
 function save_blob( filename, blob ) {
     function _save() {
         var blob_url = URL.createObjectURL( blob ),
@@ -1630,6 +1637,7 @@ function download_zip( tweet_info_json ) {
                     else {
                         save_blob( zip_filename, zip_content );
                     }
+                    alert_failed_downloads( zip_img_urls.filter( ( img_url ) => ! img_info_dict[ img_url ].arrayBuffer ) );
                     
                     if ( w.opener && ( w === top ) && ( /^https?:\/\/pbs\.twimg\.com\/media\//.test( w.location.href ) ) ) {
                         // ダウンロード用に開かれた window を閉じる
@@ -4608,6 +4616,8 @@ function initialize( user_options ) {
                         
                         var filename_prefix = tweet_url ? get_filename_prefix( tweet_url ) : '';
                         
+                        var failed_img_urls = [];
+                        
                         // Download all images sequentially
                         async function download_single_image( img_url, index ) {
                             return new Promise( ( resolve, reject ) => {
@@ -4626,11 +4636,13 @@ function initialize( user_options ) {
                                             }
                                             else {
                                                 log_error( 'Download failure:', img_url, img_filename, response.status, response.statusText );
+                                                failed_img_urls.push( img_url );
                                             }
                                             resolve();
                                         },
                                         onerror : function ( response ) {
                                             log_error( 'Download failure:', img_url, img_filename, response.status, response.statusText );
+                                            failed_img_urls.push( img_url );
                                             resolve(); // Continue even on error
                                         }
                                     } );
@@ -4644,6 +4656,7 @@ function initialize( user_options ) {
                                     } )
                                     .catch( error => {
                                         log_error( 'Download failure:', img_url, img_filename, error );
+                                        failed_img_urls.push( img_url );
                                         resolve(); // Continue even on error
                                     } );
                                 }
@@ -4661,6 +4674,7 @@ function initialize( user_options ) {
                         }
                         
                         button_loading_container_style.display = 'none';
+                        alert_failed_downloads( failed_img_urls );
                     } )();
                     
                     return false;
@@ -4803,7 +4817,7 @@ function initialize( user_options ) {
                 if ( ! slot ) {
                     return false;
                 }
-                while ( slot.nextElementSibling && slot.nextElementSibling.matches( '.xsave-btn, .xembed-btn' ) ) {
+                while ( slot.nextElementSibling && slot.nextElementSibling.matches( '.xt-save-btn, .xt-embed-btn, .xsave-btn, .xembed-btn' ) ) {
                     slot = slot.nextElementSibling;
                 }
                 slot.after( button_container );
@@ -7229,7 +7243,16 @@ async function init_gm_menu() {
         announcing = true;
         d.dispatchEvent( new CustomEvent( settings_open_event ) );
         announcing = false;
-        GM_config.open();
+        // another tab may have saved since this page loaded: take its values over first, or the next change here would undo them
+        GM_config.read( null, ( stored ) => {
+            Object.keys( stored ).forEach( ( field_id ) => {
+                if ( GM_config.fields[ field_id ] ) {
+                    GM_config.set( field_id, stored[ field_id ] );
+                }
+            } );
+            GM_config.onInit(); // the migration of old action values again, for the values just read
+            GM_config.open();
+        } );
     };
     
     GM.registerMenuCommand( messages.SETTINGS, open_settings );
