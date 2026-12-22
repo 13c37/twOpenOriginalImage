@@ -9,7 +9,7 @@
 ### what's new compared to older versions
 - works with posts that have **up to 20 photos** (older versions only picked up ~6)
 - viewer opens instantly with a loading indicator
-- redesigned settings: dark / light / auto theme, everything on one screen
+- redesigned settings: dark / light / auto theme, changes save as you make them
 - optional post button that matches x's own icons (off by default)
 - lighter on the page: batched scans instead of running on every dom change
 
