@@ -41,7 +41,6 @@ everything written in this repo is lowercase: commit messages, pr titles and bod
 - keep the old compact viewer bar (`[j]next [k]previous … close [esc]`), no x-style pill headers.
 - keys stay: `j` next, `k` previous, `esc` close. don't remap ←/→.
 - x's font (chirp stack) and colours, dark and light themes. on the new layout use x's css tokens (`--x-*`) with fallbacks.
-- all settings on one screen.
 - keep it fast: one scoped `MutationObserver` for page scans (plus one on `<html data-theme>` while settings are open), cheap checks, no polling.
 
 ### x's two layouts
