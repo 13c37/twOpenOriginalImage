@@ -406,8 +406,8 @@ async def new_client(p):
     await b.close()
     # ---- U: post button follows the shared x ui rules (order after share, share's look) ----
     b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True)+'&siblings=1&shareicon=1',**new)
-    order=await ev(pg,"""()=>[...document.querySelector('#t222 [role=group]').children].map(c=>c.matches('.twOpenOriginalImageButton')?'open':c.matches('.xsave-btn')?'download':c.matches('.xembed-btn')?'embed':c.querySelector('[data-engagement-action=share]')?'share':'x')""")
-    check('U1 post button goes after share, xsave\'s download and xembed\'s copy', order[-4:]==['share','download','embed','open'], order)
+    order=await ev(pg,"""()=>[...document.querySelector('#t222 [role=group]').children].map(c=>c.matches('.twOpenOriginalImageButton')?'open':c.matches('.xsave-btn')?'download':c.matches('.xembed-btn')?'embed':c.matches('.xt-save-btn')?'xt-download':c.matches('.xt-embed-btn')?'xt-embed':c.querySelector('[data-engagement-action=share]')?'share':'x')""")
+    check('U1 post button goes after share and every download / copy embed button (the single scripts\' and xtweaks\')', order[-6:]==['share','download','embed','xt-download','xt-embed','open'], order)
     look=await ev(pg,"""()=>{const b=document.querySelector('#t222 .twOpenOriginalImageButton button'),i=b.querySelector('svg');return [getComputedStyle(b).color,Math.round(b.getBoundingClientRect().height),Math.round(i.getBoundingClientRect().width)]}""")
     check('U2 post button copies share\'s colour, hit area and icon size', look==['rgb(10, 20, 30)',40,22], look)
     check('U3 no page errors', not st['errs'], st['errs'][:2])
@@ -569,6 +569,29 @@ async def new_client(p):
     r=await fr.evaluate("()=>['PLACE_TIMELINE','PLACE_POST','PLACE_MEDIA','PLACE_DM'].map(k=>{const c=document.querySelector('[id$=Config_field_'+k+']');return c&&c.closest('.config_var').innerText.trim()})")
     check('R6 settings in japanese: place labels in japanese', all(r) and all(re.search(r'[\u3040-\u30ff\u4e00-\u9fff]',x) for x in r), r)
     await b.close()
+
+    # ---- P: a photo that can't be downloaded is named once everything else is saved ----
+    for action,post,bad in (('download_one','222','222_1'),('download_all','666','666_2'),('download_zip','111','111_2')):
+        b,ctx,pg,st=await setup(p,cfg_query(DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT=action),**new)
+        said=[]
+        async def dialog(d): said.append(d.message); await d.accept()
+        pg.on('dialog',dialog)
+        async def missing(r): await r.fulfill(status=404,body='',headers={'access-control-allow-origin':'*'})
+        await ctx.route(re.compile(rf'/media/{bad}\b'),missing)
+        await ev(pg,"""()=>{const Zip=window.JSZip,xhr=window.GM_xmlhttpRequest;window.__saved=0;
+            window.JSZip=function(){Zip.call(this);this.generateAsync=()=>Promise.resolve(new Blob(['zip']))};
+            window.GM_xmlhttpRequest=(o)=>xhr(o.responseType=='arraybuffer'?{...o,responseType:'blob'}:o);
+            window.saveAs=()=>{__saved++}}""")
+        await pg.click(f'#t{post} a[href$="/photo/1"]',modifiers=['Shift'])
+        for _ in range(60):
+            if said: break
+            await pg.wait_for_timeout(250)
+        await pg.wait_for_timeout(300)
+        saved,zipped=await ev(pg,"()=>[__saved,__zip.filter(n=>/-img/.test(n)).length]")
+        rest=[saved,zipped]=={'download_one':[0,0],'download_all':[5,0],'download_zip':[1,19]}[action]
+        ok=len(said)==1 and said[0].startswith('Download failure:') and said[0].count('https://')==1 and bad in said[0]
+        check(f'P {action}: one message names the photo that failed, the others are saved', ok and rest and not st['errs'], (said,saved,zipped,st['errs'][:2]))
+        await b.close()
 
 async def carousel(p):
     """setting VIEWER_CAROUSEL: one photo at a time, moved sideways with a transform (no layout, no scrolling)."""
@@ -842,6 +865,20 @@ async def main():
       return [Math.round(w.width),Math.round(w.height),getComputedStyle(v).flexDirection,Math.round(t.getBoundingClientRect().width)>300]}""")
     check('E13 400px wide: full screen, fields under their labels', r==[400,700,'column',True], r)
     check('E7 no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+    # another tab saves while this one is open: change what the storage returns behind the script's back
+    b,ctx,pg,st=await setup(p)
+    await ev(pg,"""()=>{let stored=JSON.stringify({SWAP_IMAGE_URL:true,BUTTON_TEXT:'other tab',DEFAULT_ACTION_ON_ALT_CLICK_EVENT:'gone'});
+        GM_config.getValue=async()=>stored;GM_config.setValue=async(k,v)=>{stored=window.__stored=v};__menu[0].f()}"""); await pg.wait_for_timeout(800)
+    fr=[f for f in pg.frames if f!=pg.main_frame][0]
+    r=await fr.evaluate("""()=>{const q=(k)=>document.querySelector(`[id$=Config_field_${k}]`),c=q('DOWNLOAD_HELPER_SCRIPT_IS_VALID'),was=c.checked;
+      const shown=[q('SWAP_IMAGE_URL').checked,q('BUTTON_TEXT').value,q('DEFAULT_ACTION_ON_ALT_CLICK_EVENT').value];
+      c.checked=!was;c.dispatchEvent(new Event('change',{bubbles:true}));return [shown,!was]}"""); await pg.wait_for_timeout(200)
+    s=await ev(pg,'()=>window.__stored&&JSON.parse(__stored)')
+    check('E14 saved in another tab: the settings open with those values, unknown actions as their default', r[0]==[True,'other tab','display_one'], r[0])
+    check('E15 saved in another tab: a change here keeps them', s and [s['SWAP_IMAGE_URL'],s['BUTTON_TEXT'],s['DOWNLOAD_HELPER_SCRIPT_IS_VALID']]==[True,'other tab',r[1]], s)
+    check('E16 saved in another tab: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
     # ---- K: opening on a later photo jumps straight to it ----

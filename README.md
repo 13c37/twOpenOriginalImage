@@ -46,6 +46,12 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.65
+
+- settings: changes saved in another tab are no longer undone by the next change here.
+- photos that fail to download are named in a message now instead of missing silently.
+- the button under a post keeps its place after the buttons of [xtweaks](https://github.com/13c37/xtweaks) too.
+
 ### 0.1.64
 
 - settings open from **scripts** in x's left nav, right above more (**twooi** in its list when more than one 13c37 script is installed). the userscript manager menu still works.
