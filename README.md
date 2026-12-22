@@ -1,12 +1,12 @@
 # twOpenOriginalImage
 
+open and save images from x (twitter) in original size (`name=orig`). works on posts with up to 20 photos, on the new twitter / x layout (2026 redesign) and the old one.
+
 [![greasy fork version](https://img.shields.io/greasyfork/v/606352?label=greasy%20fork)](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/606352?label=installs)](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-open and save images from x (twitter) in original size (`name=orig`). works on posts with up to 20 photos, on the new twitter / x layout (2026 redesign) and the old one.
-
-![demo: click a photo to open it, step through the post with j and k, switch the size to fit width, scroll through the photos](docs/demo.webp)
+<img src="docs/demo.webp" width="1152" alt="demo: click a photo to open it, step through the post with j and k, switch the size to fit width, scroll through the photos">
 
 <sub>demo artwork: [@hex_termina](https://x.com/hex_termina).</sub>
 

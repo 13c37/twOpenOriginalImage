@@ -1,6 +1,6 @@
 **maintained continuation of furyu's *twitter 原寸びゅー* (twitter view original images)**, which was discontinued and removed. earlier forks (coxxs) are no longer updated for x's changes.
 
-<img src="https://raw.githubusercontent.com/13c37/twOpenOriginalImage/main/docs/demo.webp" alt="demo: click a photo to open it, step through the post with j and k, switch the size to fit width, scroll through the photos" width="800">
+<img src="https://raw.githubusercontent.com/13c37/twOpenOriginalImage/main/docs/demo.webp" alt="demo: click a photo to open it, step through the post with j and k, switch the size to fit width, scroll through the photos" width="1152">
 
 <sub>demo artwork: @hex_termina</sub>
 
