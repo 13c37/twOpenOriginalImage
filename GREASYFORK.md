@@ -19,7 +19,7 @@
 - **shift + click** → download the selected image
 - **drag** a photo carousel with the mouse → flip through it (new layout)
 - in the viewer: **j** / **k** next / previous · **d** download · **z** zip · **c** copy · **s** size · **b** background · **esc** close
-- settings: userscript manager menu → **settings**; under *where* switch the viewer on or off for the timeline, post pages, media tab and direct messages
+- settings: **scripts** in x's more menu (or the userscript manager menu → **settings**); under *where* switch the viewer on or off for the timeline, post pages, media tab and direct messages
 
 ### related
 - [xsave](https://greasyfork.org/en/scripts/610085-xsave): one download button per post for photos, videos and gifs.
