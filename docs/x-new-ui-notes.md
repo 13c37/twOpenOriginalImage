@@ -111,7 +111,7 @@ checked on x.com logged in (new layout) while building xembed:
 ## media tab and the embed service (0.1.61, 19 dec 2026)
 - a profile's media tab (`UserPhotoTimeline`) is `ul > li > div[role=list] > div[role=listitem] > div[role=link] > a[href=".../status/<id>/photo/1"] > img.size-full.object-cover`: one tile per post, only the first photo, no `<article>`, and the multi-photo badge is an `svg` in the tile.
 - the tile's react props hold relay fragment refs (`tweet: { __fragments, __id }`), not post objects. the whole post sits in x's relay store: walk the fiber up (about 350 levels) to a provider whose props (or `props.value`) have `getStore()`, then `getStore().getSource().get( btoa( 'Tweet:' + id ) )`; its `media_entities2.__refs` point to records with `type` and `media_url_https`.
-- `cdn.syndication.twimg.com/tweet-result` answers 403 `{"error":"Forbidden."}` to every post (also with the embed widget's features and referer). treat it as a last resort, never as the only source.
+- `cdn.syndication.twimg.com/tweet-result` answers 403 `{"error":"Forbidden."}` to every post since 2026-12-18, except for x's own embed widget: it wants `Origin: https://platform.twitter.com` plus extra parameters the widget computes from the post id (checked 2026-12-23: the widget got 200 while the plain call got 403 from the same ip; the widget's url with another origin or another post id got 403 too; [react-tweet#229](https://github.com/vercel/react-tweet/pull/229) found the same). a page script can't set `Origin`, and the cors header only allows `platform.twitter.com`. treat it as gone, never as the only source, and don't imitate the widget: x closed it on purpose and can change the parameters any time. xsave dropped it in 1.8.10.
 
 ## open points
 
