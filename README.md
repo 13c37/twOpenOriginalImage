@@ -46,6 +46,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.68
+
+- a photo whose post can't be read from the page opens right away: the script no longer asks x's embed service first, which has refused every request since 18 dec 2026.
+
 ### 0.1.67
 
 - fix: on the new layout, posts without any reply, repost or like had no open image button, `v` opened another post, and a click on a quoted photo left out the outer post.
