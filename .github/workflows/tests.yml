@@ -11,9 +11,14 @@ permissions:
   contents: read
 
 jobs:
-  suite:
+  # the suite's sections don't depend on each other: every job runs its share of them
+  parts:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -24,7 +29,21 @@ jobs:
       - run: pip install -r tests/requirements.txt
       - run: python -m playwright install --with-deps chromium
       - run: node --check twOpenOriginalImage.user.js
-      - run: python tests/suite.py
+      - run: python tests/suite.py --part "$PART/$PARTS"
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+
+  # the check the "protect main" ruleset requires: green only when all parts are
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: parts
+    if: always()
+    steps:
+      - run: test "$PARTS" = success
+        env:
+          PARTS: ${{ needs.parts.result }}
 
   actionlint:
     runs-on: ubuntu-latest
