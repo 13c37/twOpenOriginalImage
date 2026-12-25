@@ -51,6 +51,10 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.69
+
+- fix: pressing `s` no longer shows another photo for a moment before the current one is back in place.
+
 ### 0.1.68
 
 - a photo whose post can't be read from the page opens right away: the script no longer asks x's embed service first, which has refused every request since 18 dec 2026.
