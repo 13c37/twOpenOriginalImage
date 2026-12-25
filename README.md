@@ -6,7 +6,12 @@ open and save images from x (twitter) in original size (`name=orig`). works on p
 [![greasy fork installs](https://img.shields.io/greasyfork/dt/606352?label=installs)](https://greasyfork.org/en/scripts/606352-twopenoriginalimage)
 [![license: mit](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<img src="docs/demo.webp" width="1152" alt="demo: click a photo to open it, step through the post with j and k, switch the size to fit width, scroll through the photos">
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 560px)" srcset="docs/demo-phone-still.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-still.webp">
+  <source media="(max-width: 560px)" srcset="docs/demo-phone.webp">
+  <img src="docs/demo.webp" width="960" alt="demo: a click opens a photo from a post, s makes it larger twice, scrolling moves through it at original size, esc goes back to the post">
+</picture>
 
 <sub>demo artwork: [@hex_termina](https://x.com/hex_termina).</sub>
 
