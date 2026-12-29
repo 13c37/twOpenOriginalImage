@@ -257,6 +257,54 @@ async def new_button_and_key(p):
     await b.close()
 
 @section
+async def new_key_on_screen(p):
+    # ---- Q: key v without a selected post, after scrolling (x keeps posts above the screen in the page) ----
+    for q,layout,sel in [(new,'new client','#t%s'),({},'old client','[id="%s"]')]:
+        b,ctx,pg,st=await setup(p,cfg_query(DISPLAY_ORIGINAL_BUTTONS=True),**q)
+        await until(pg,"()=>document.querySelector('.twOpenOriginalImageButton')"); await quiet(pg)
+        # 222 fills the top of the screen, a strip of 111 still shows above it
+        await ev(pg,f"()=>scrollTo(0,document.querySelector('{sel % 222}').getBoundingClientRect().top+scrollY-40)"); await quiet(pg)
+        await pg.keyboard.press('v'); got=await shown(pg,1)
+        check(f'Q1 {layout}: key v opens the post on screen, not the one scrolled out above it', got==['222_1'], got[:3])
+        if await viewer_open(pg): await close_viewer(pg)
+        await ev(pg,'()=>scrollTo(0,document.body.scrollHeight)'); await quiet(pg)
+        await pg.keyboard.press('v'); await pg.wait_for_timeout(600)
+        check(f'Q2 {layout}: no post with photos on screen, key v opens none', not await viewer_open(pg))
+        if await viewer_open(pg): await close_viewer(pg)
+        await ev(pg,'()=>scrollTo(0,0)'); await quiet(pg)
+        await pg.keyboard.press('v'); got=await shown(pg,20)
+        check(f'Q3 {layout}: at the top, key v opens the first post', got==ids('111',20), got[:3])
+        check(f'Q4 {layout}: no page errors', not st['errs'], st['errs'][:2])
+        await b.close()
+
+@section
+async def image_page(p):
+    # ---- R: the photo's own page (pbs.twimg.com), as alt+click opens it ----
+    b,ctx,pg,st=await setup(p,**new)
+    await ctx.grant_permissions(['clipboard-read','clipboard-write'],origin='https://pbs.twimg.com')
+    await pg.goto('https://pbs.twimg.com/media/222_1?format=jpg&name=orig'); st['errs'].clear()
+    # stand-ins for the userscript manager, then the script itself once the photo is there (as the manager does)
+    await pg.evaluate("()=>{window.GM={getValue:async(k,d)=>d,setValue:async()=>{},registerMenuCommand:()=>{}};window.GM_info={script:{version:'TEST'}}}")
+    for f in (GM_CONFIG, SCRIPT): await pg.add_script_tag(path=f)
+    await until(pg,"()=>document.querySelector('.download-link')")
+    bar=await ev(pg,"()=>{const a=document.querySelector('.download-link');return a&&[a.href,a.download,[...a.parentNode.children].slice(1).map(e=>e.textContent)]}")
+    check('R1 image page: the bar has the download button and all sizes', bar==['https://pbs.twimg.com/media/222_1?format=jpg&name=orig','222_1-orig.jpg',['thumb','small','900x900','medium','large','orig']], bar)
+    try:
+        async with pg.expect_download(timeout=4000) as d: await pg.keyboard.press('d')
+        name=(await d.value).suggested_filename
+    except PlaywrightTimeoutError: name=None
+    check('R2 image page: d downloads the photo', name=='222_1-orig.jpg', name)
+    await pg.keyboard.press('c')
+    kind=None
+    for _ in range(40):
+        kind=await ev(pg,"async()=>{try{return (await navigator.clipboard.read())[0]?.types}catch(e){return String(e)}}")
+        if kind==['image/png']: break
+        await pg.wait_for_timeout(100)
+    check('R3 image page: c copies the photo as png', kind==['image/png'], kind)
+    check('R4 image page: no page errors', not st['errs'], st['errs'][:2])
+    await b.close()
+
+@section
 async def new_post_page(p):
     # ---- J: opened post, light theme ----
     b,ctx,pg,st=await setup(p,'?light=1',path='/spacex/status/222',**new)
