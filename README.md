@@ -51,6 +51,11 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.70
+
+- fix: `v` with no post selected opens the post on screen, not one that was scrolled out above it.
+- fix: a photo opened on its own page (alt + click) has its download bar again, with `d` to download and `c` to copy.
+
 ### 0.1.69
 
 - fix: pressing `s` no longer shows another photo for a moment before the current one is back in place.
