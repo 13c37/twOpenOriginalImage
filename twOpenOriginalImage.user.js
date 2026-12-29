@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.69
+// @version         0.1.70
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -1707,7 +1707,8 @@ function initialize_download_helper() {
         }
     }
     
-    var link_container = d.createElement( 'div' ),
+    var link = create_download_link( img_url ),
+        link_container = d.createElement( 'div' ),
         link_container_style = link_container.style,
         kind_list = [ 'thumb', 'small', '900x900', 'medium', 'large', 'orig' ],
         current_kind = get_img_kind( img_url ),
@@ -1732,29 +1733,27 @@ function initialize_download_helper() {
     link_container_style.background = 'lightyellow';
     link_container_style.border = 'solid 1px silver';
     
-    if ( link ) {
-        link.style.marginRight = '6px';
-        link_container.appendChild( link );
+    link.style.marginRight = '6px';
+    link_container.appendChild( link );
+    
+    add_event( d.body, 'keydown', function ( event ) {
+        var key_code = event.keyCode;
         
-        add_event( d.body, 'keydown', function ( event ) {
-            var key_code = event.keyCode;
-            
-            if ( event.ctrlKey || event.altKey || event.shiftKey ) {
-                return false;
-            }
-            
-            switch ( key_code ) {
-                case 68 : // [d]
-                    link.click(); // ダウンロード開始
-                    break;
-                case 67 : // [c]
-                    var page_img = d.querySelector( 'img' );
+        if ( event.ctrlKey || event.altKey || event.shiftKey ) {
+            return false;
+        }
+        
+        switch ( key_code ) {
+            case 68 : // [d]
+                link.click(); // ダウンロード開始
+                break;
+            case 67 : // [c]
+                var page_img = d.querySelector( 'img' );
 
-                    copy_image_to_clipboard( page_img && page_img.src ).catch( ( error ) => log_error( 'copy image', error ) );
-                    break;
-            }
-        } );
-    }
+                copy_image_to_clipboard( page_img && page_img.src ).catch( ( error ) => log_error( 'copy image', error ) );
+                break;
+        }
+    } );
     
     kind_list.forEach( function ( kind ) {
         var kind_link = d.createElement( 'a' ),
@@ -5160,6 +5159,29 @@ function initialize( user_options ) {
             return ( ancestor ) ? ancestor.querySelector( '.' + SCRIPT_NAME + 'Button button' ) : null;
         } // end of get_button()
         
+        // the first post with a button that is at least half on screen (or fills half of the screen), else the one
+        // that shows most. x keeps posts above and below the screen in the page: those don't count.
+        function get_post_on_screen( articles ) {
+            var best = null,
+                best_height = 0;
+            
+            for ( const article of articles ) {
+                const
+                    rect = article.getBoundingClientRect(),
+                    height = Math.min( rect.bottom, w.innerHeight ) - Math.max( rect.top, 0 );
+                
+                if ( ( height <= best_height ) || ( ! get_button( article ) ) ) {
+                    continue;
+                }
+                if ( Math.min( rect.height, w.innerHeight ) / 2 <= height ) {
+                    return article;
+                }
+                best = article;
+                best_height = height;
+            }
+            return best;
+        } // end of get_post_on_screen()
+        
         var gallery,
             target_tweet,
             button;
@@ -5177,7 +5199,7 @@ function initialize( user_options ) {
                 tweet_id = get_tweet_id_from_tweet_url( location.href ),
                 top_articles = to_array( d.querySelectorAll( 'article' ) ).filter( ( article ) => ! ( article.parentElement && article.parentElement.closest( 'article' ) ) );
 
-            // 1. the focused post, 2. the opened post (status page), 3. the first post with a button
+            // 1. the focused post, 2. the opened post (status page), 3. the first post with a button on screen
             if ( active_element && ( active_element !== d.body ) ) {
                 target_tweet = top_article( active_element ) || top_article( active_element.querySelector( 'article' ) );
             }
@@ -5188,7 +5210,7 @@ function initialize( user_options ) {
                 } );
             }
             if ( ! get_button( target_tweet ) ) {
-                target_tweet = top_articles.find( ( article ) => get_button( article ) );
+                target_tweet = get_post_on_screen( top_articles );
             }
             button = get_button( target_tweet );
 
@@ -5219,7 +5241,7 @@ function initialize( user_options ) {
                             target_tweet = region.querySelector( 'a[role="link"][href$="' + tweet_id + '"]' );
                         }
                         if ( ! target_tweet ) {
-                            target_tweet = region.querySelector( 'article[role="article"][data-testid="tweet"], article[role="article"] [data-testid="tweet"]' );
+                            target_tweet = get_post_on_screen( region.querySelectorAll( 'article[role="article"]' ) );
                         }
                     }
                     if ( target_tweet ) {
