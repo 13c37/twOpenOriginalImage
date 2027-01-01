@@ -576,7 +576,36 @@ async def new_settings_theme(p):
     px0=await pixel()
     await ev(pg,"()=>__menu[0].f()"); await settings_shown(pg)
     px1=await pixel()
-    check("L27 settings over a dark-scheme page: the page shows through x's modal mask", all(abs(b1-round(b0*0.6+m*0.4))<=3 for b0,b1,m in zip(px0,px1,(91,112,131))), (px0,px1))
+    check("L27 settings over a dark-scheme page: the page shows through the mask", all(abs(b1-round(b0*0.45))<=3 for b0,b1 in zip(px0,px1)), (px0,px1))
+    await b.close()
+
+@section
+async def new_settings_idle(p):
+    # a setting that does nothing with the others as they are is hidden, a section with nothing left too
+    b,ctx,pg,st=await setup(p,'',**new)
+    await ev(pg,"()=>__menu[0].f()"); await settings_shown(pg)
+    fr=[f for f in pg.frames if f!=pg.main_frame][0]
+    field=lambda k: f'[id$=Config_field_{k}]'
+    async def seen(*keys): return [await fr.is_visible(field(k)) for k in keys]
+    for what,owner,keys in [
+        ("the post button's label",'DISPLAY_ORIGINAL_BUTTONS',['BUTTON_TEXT']),
+        ('one photo at a time','DISPLAY_OVERLAY',['VIEWER_CAROUSEL']),
+        ('places','OVERRIDE_CLICK_EVENT',['PLACE_TIMELINE','PLACE_POST','PLACE_MEDIA','PLACE_DM']),
+        ('hiding the download button','DOWNLOAD_HELPER_SCRIPT_IS_VALID',['HIDE_DOWNLOAD_BUTTON_AUTOMATICALLY']),
+    ]:
+        await fr.set_checked(field(owner),True); on=await seen(*keys)
+        await fr.set_checked(field(owner),False); off=await seen(*keys)
+        check(f'L30 settings: {what} only there while it does something', all(on) and not any(off), (on,off))
+    got=[await seen('DEFAULT_ACTION_ON_CLICK_EVENT'), await fr.evaluate("()=>[...document.querySelectorAll('.section_header')].filter(e=>e.offsetParent).length")]
+    await fr.set_checked(field('DISPLAY_ORIGINAL_BUTTONS'),True); got+=[await seen('DEFAULT_ACTION_ON_CLICK_EVENT')]
+    check('L31 settings: what a click does goes with its last user, the empty section too', got==[[False],5,[True]], got)
+    reset=fr.locator('[id$=Config_resetLink]')
+    colour=lambda: reset.evaluate("e=>[e.textContent,getComputedStyle(e).color]")
+    got=[await colour()]; await reset.click(); got.append(await colour()); await reset.click(); await pg.wait_for_timeout(200)
+    got+=[await colour(), await seen('PLACE_TIMELINE')]
+    check('L32 settings: reset turns red while it asks, then brings hidden settings back',
+          got==[['reset to defaults','rgb(143, 140, 137)'],['click again to reset','rgb(244, 33, 46)'],['reset to defaults','rgb(143, 140, 137)'],[True]], got)
+    check('L33 settings: no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
 @section
@@ -1052,9 +1081,9 @@ async def settings_window(p):
         by:m&&bh.contains(m)&&m.querySelector('a').href, byRight:m&&m.getBoundingClientRect().right>rs.getBoundingClientRect().right,
         noSee:!q('[id$=Config_field_UI_TRANSLUCENT]'), noSave:getComputedStyle(q('[id$=Config_saveBtn]')).display=='none'&&getComputedStyle(q('[id$=Config_closeBtn]')).display=='none',
         width:Math.round(w.getBoundingClientRect().width), oneCol:new Set([...document.querySelectorAll('.section_header_holder')].map(s=>Math.round(s.getBoundingClientRect().left))).size==1,
-        rows:Math.min(...[...document.querySelectorAll('.config_var')].map(v=>v.getBoundingClientRect().height)), dialog:w.getAttribute('role')=='dialog'&&w.getAttribute('aria-modal')=='true'&&!!document.getElementById(w.getAttribute('aria-labelledby'))}}""")
+        rows:Math.min(...[...document.querySelectorAll('.config_var:not(.tooi-idle)')].map(v=>v.getBoundingClientRect().height)), dialog:w.getAttribute('role')=='dialog'&&w.getAttribute('aria-modal')=='true'&&!!document.getElementById(w.getAttribute('aria-labelledby'))}}""")
     check('E8 settings layout: name link + version left, close right, maintained by 13c37 bottom right', r['title'].startswith('https://github.com/13c37/') and r['ver'] and r['x'] and r['by']=='https://github.com/13c37' and r['byRight'], r)
-    check('E9 settings: no see-through option, no save/close buttons, one 600px column, rows >= 44px, dialog role', r['noSee'] and r['noSave'] and r['width']==600 and r['oneCol'] and r['rows']>=44 and r['dialog'], r)
+    check('E9 settings: no see-through option, no save/close buttons, one 560px column, rows >= 44px, dialog role', r['noSee'] and r['noSave'] and r['width']==560 and r['oneCol'] and r['rows']>=44 and r['dialog'], r)
     await ev(pg,"()=>{window.__saves=[];const g=GM_config,o=g.setValue;g.setValue=(k,v)=>{__saves.push([k,v]);return o.call(g,k,v)}}")
     r=await fr.evaluate("""()=>{const c=document.querySelector('[id$=Config_field_SWAP_IMAGE_URL]');c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}));return c.checked}""")
     await pg.wait_for_timeout(200)
@@ -1068,10 +1097,11 @@ async def settings_window(p):
       document.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',keyCode:9,bubbles:true}));const a=document.activeElement===f[0];
       document.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',keyCode:9,shiftKey:true,bubbles:true}));return [a,document.activeElement===f[f.length-1]]}""")
     check('E12 tab stays inside the settings window', r==[True,True], r)
+    await fr.set_checked('[id$=Config_field_DISPLAY_ORIGINAL_BUTTONS]',True)
     await pg.set_viewport_size({'width':400,'height':700}); await pg.wait_for_timeout(300)
     r=await fr.evaluate("""()=>{const w=document.querySelector('[id$=Config_wrapper]').getBoundingClientRect(),t=document.querySelector('[id$=Config_field_BUTTON_TEXT]'),v=t.closest('.config_var');
       return [Math.round(w.width),Math.round(w.height),getComputedStyle(v).flexDirection,Math.round(t.getBoundingClientRect().width)>300]}""")
-    check('E13 400px wide: full screen, fields under their labels', r==[400,700,'column',True], r)
+    check('E13 400px wide: full screen, text field under its label', r==[400,700,'column',True], r)
     check('E7 no page errors', not st['errs'], st['errs'][:2])
     await b.close()
 
