@@ -4,7 +4,7 @@
 // @namespace       http://furyu.hatenablog.com/
 // @author          furyu, 13c37
 // @license         MIT
-// @version         0.1.70
+// @version         0.1.71
 // @match           https://x.com/*
 // @match           https://twitter.com/*
 // @match           https://mobile.x.com/*
@@ -6212,7 +6212,7 @@ async function init_gm_menu() {
         "SEC_BUTTON": "投稿のボタン",
         "SEC_DOWNLOAD": "ダウンロード",
         "SEC_GENERAL": "全般",
-        "DEFAULT_ACTION_ON_CLICK_EVENT": "ボタンをクリック",
+        "DEFAULT_ACTION_ON_CLICK_EVENT": "クリック",
         "DEFAULT_ACTION_ON_ALT_CLICK_EVENT": "Alt + クリック",
         "DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT": "Shift + クリック",
         "DISPLAY_OVERLAY": "オーバーレイで開く（同じタブ）",
@@ -6240,7 +6240,7 @@ async function init_gm_menu() {
         "SEC_BUTTON": "Post button",
         "SEC_DOWNLOAD": "Downloads",
         "SEC_GENERAL": "General",
-        "DEFAULT_ACTION_ON_CLICK_EVENT": "Button click",
+        "DEFAULT_ACTION_ON_CLICK_EVENT": "Click",
         "DEFAULT_ACTION_ON_ALT_CLICK_EVENT": "Alt + click",
         "DEFAULT_ACTION_ON_SHIFT_CLICK_EVENT": "Shift + click",
         "DISPLAY_OVERLAY": "Open in overlay (same tab)",
@@ -6461,7 +6461,7 @@ async function init_gm_menu() {
                             dark = ( theme == 'dark' ) || ( ( theme == 'auto' ) && ( is_react_twitter() ? is_night_mode() : dark_query.matches ) );
                         
                         body.dataset.theme = dark ? 'dark' : 'light';
-                        frame.style.backgroundColor = 'rgba(91, 112, 131, 0.4)'; // x's own modal mask, same as xsave
+                        frame.style.backgroundColor = 'rgba(0, 0, 0, .55)'; // the same mask as the other 13c37 panels
                         // the frame and its page must share one colour scheme, or the browser paints the frame opaque
                         // (white over the whole page when x declares a dark scheme)
                         frame.style.colorScheme = frame_doc.documentElement.style.colorScheme = dark ? 'dark' : 'light';
@@ -6508,19 +6508,26 @@ async function init_gm_menu() {
                     [ ... theme_field.node.options ].forEach( opt => opt.textContent = theme_labels[ opt.value ] || opt.value );
                     theme_field.node.addEventListener( 'change', apply_ui );
                 }
-                // Button label only matters when buttons are shown
-                var buttons_field = GM_config.fields[ 'DISPLAY_ORIGINAL_BUTTONS' ],
-                    text_field = GM_config.fields[ 'BUTTON_TEXT' ],
-                    sync_button_text = () => {
-                        if ( buttons_field.node && text_field && text_field.node ) {
-                            text_field.node.disabled = ! buttons_field.node.checked;
-                            text_field.wrapper.classList.toggle( 'tooi-dim', ! buttons_field.node.checked );
-                        }
+                // a setting that does nothing with the others as they are is hidden
+                var text_field = GM_config.fields[ 'BUTTON_TEXT' ],
+                    sync_idle = () => {
+                        var is_on = field_id => GM_config.fields[ field_id ].node.checked,
+                            button = is_on( 'DISPLAY_ORIGINAL_BUTTONS' ),
+                            click = is_on( 'OVERRIDE_CLICK_EVENT' ),
+                            needed = {
+                                BUTTON_TEXT : button,
+                                VIEWER_CAROUSEL : is_on( 'DISPLAY_OVERLAY' ),
+                                HIDE_DOWNLOAD_BUTTON_AUTOMATICALLY : is_on( 'DOWNLOAD_HELPER_SCRIPT_IS_VALID' ),
+                            };
+                        // a click on the post button does the same as one on a photo; the places are only for photos
+                        [ 'CLICK', 'ALT_CLICK', 'SHIFT_CLICK' ].forEach( key => needed[ `DEFAULT_ACTION_ON_${key}_EVENT` ] = click || button );
+                        [ 'TIMELINE', 'POST', 'MEDIA', 'DM' ].forEach( key => needed[ `PLACE_${key}` ] = click );
+                        Object.keys( needed ).forEach( field_id => GM_config.fields[ field_id ].wrapper.classList.toggle( 'tooi-idle', ! needed[ field_id ] ) );
+                        // a section with nothing left in it goes too
+                        [ ... frame_doc.querySelectorAll( '.section_header_holder' ) ].forEach( section => section.hidden = ! section.querySelector( '.config_var:not(.tooi-idle)' ) );
                     };
-                if ( buttons_field.node ) {
-                    buttons_field.node.addEventListener( 'change', sync_button_text );
-                }
-                sync_button_text();
+                frame_doc.addEventListener( 'change', sync_idle );
+                sync_idle();
                 if ( text_field && text_field.node ) {
                     text_field.node.placeholder = messages.BUTTON_TEXT_PLACEHOLDER;
                     text_field.node.spellcheck = false;
@@ -6593,7 +6600,7 @@ async function init_gm_menu() {
                     init_gm_menu.theme_observer.observe( d.body, { attributes : true, attributeFilter : [ 'data-nightmode' ] } );
                 }
                 apply_ui();
-                frame_doc.querySelector( `#${config_id}_resetLink` ).addEventListener( 'click', () => setTimeout( () => { apply_ui(); sync_button_text(); sync_enabled(); }, 0 ) );
+                frame_doc.querySelector( `#${config_id}_resetLink` ).addEventListener( 'click', () => setTimeout( () => { apply_ui(); sync_idle(); sync_enabled(); }, 0 ) );
                 
                 // Click on the dimmed backdrop closes the dialog
                 frame_doc.addEventListener( 'mousedown', event => {
@@ -6617,7 +6624,11 @@ async function init_gm_menu() {
                 // GM_config's own hover tooltips: lower case like the rest
                 [ save_button, close_button, reset_link ].forEach( element => element.title && ( element.title = element.title.toLowerCase() ) );
                 // reset applies at once, so it asks twice: the first click only changes the label for 3 seconds
-                var reset_timer;
+                var reset_timer,
+                    disarm = () => {
+                        reset_link.textContent = messages.SET_DEFAULT;
+                        reset_link.classList.remove( 'tooi-sure' );
+                    };
                 buttons_holder.addEventListener( 'click', event => {
                     if ( ! reset_link.contains( event.target ) ) {
                         return;
@@ -6627,10 +6638,11 @@ async function init_gm_menu() {
                         event.preventDefault();
                         event.stopPropagation();
                         reset_link.textContent = messages.RESET_CONFIRM;
-                        reset_timer = setTimeout( () => reset_link.textContent = messages.SET_DEFAULT, 3000 );
+                        reset_link.classList.add( 'tooi-sure' );
+                        reset_timer = setTimeout( disarm, 3000 );
                         return;
                     }
-                    reset_link.textContent = messages.SET_DEFAULT;
+                    disarm();
                     setTimeout( () => GM_config.save(), 0 );
                 }, true );
                 
@@ -6743,49 +6755,36 @@ async function init_gm_menu() {
             }
 
             body#${config_id} {
-                /* X dark palette */
-                --panel: #000000;
-                --row-hover: rgb(231 233 234 / 0.04);
-                --line: rgb(47 51 54);
-                --text: #e7e9ea;
-                --muted: rgb(113 118 123);
-                --faint: rgb(83 88 93);
-                --accent: rgb(29 155 240);
-                --field: transparent;
-                --field-border: rgb(51 54 57);
-                --switch-off: rgb(62 65 68);
-                --primary: #eff3f4;
-                --primary-text: #0f1419;
-                --danger: rgb(244 33 46);
-                --heart: rgb(249 24 128);
-                --shadow: 0 0 15px rgb(255 255 255 / 0.18), 0 0 3px 1px rgb(255 255 255 / 0.14);
+                /* its own quiet look, one colour (13c37/xtweaks docs/settings-panel.md) */
+                --panel: #0b0a09;
+                --row-hover: #1c1a18;
+                --line: #242220;
+                --text: #ecebea;
+                --muted: #8f8c89;
+                --switch-off: #3b3836;
+                --danger: #f4212e;
+                --shadow: 0 0 0 1px #242220, 0 16px 48px rgb(0 0 0 / .6);
 
                 margin: 0;
                 min-height: 100vh;
                 box-sizing: border-box;
-                padding: 16px;
+                padding: 10vh 16px 16px;
                 display: flex;
-                align-items: center;
+                align-items: flex-start;
                 justify-content: center;
                 background: transparent !important;
-                font-size: 14px;
+                font-size: 15px;
                 -webkit-font-smoothing: antialiased;
             }
 
             body#${config_id}[data-theme="light"] {
-                /* X light palette */
-                --panel: #ffffff;
-                --row-hover: rgb(15 20 25 / 0.035);
-                --line: rgb(239 243 244);
-                --text: #0f1419;
-                --muted: rgb(83 100 113);
-                --faint: rgb(139 152 165);
-                --field: transparent;
-                --field-border: rgb(207 217 222);
-                --switch-off: rgb(207 217 222);
-                --primary: #0f1419;
-                --primary-text: #ffffff;
-                --shadow: 0 0 15px rgb(101 119 134 / 0.2), 0 0 3px 1px rgb(101 119 134 / 0.15);
+                --panel: #fff;
+                --row-hover: #f1f2f4;
+                --line: #e6e8ea;
+                --text: #16181a;
+                --muted: #62676c;
+                --switch-off: #c3c8cc;
+                --shadow: 0 16px 48px rgb(0 0 0 / .25);
             }
 
             #${config_id} * {
@@ -6795,9 +6794,9 @@ async function init_gm_menu() {
 
             #${config_id}_wrapper {
                 color-scheme: dark;
-                width: min(600px, 100%);
-                max-height: calc(100vh - 32px);
-                max-height: calc(100dvh - 32px);
+                width: min(560px, 100%);
+                max-height: calc(90vh - 16px);
+                max-height: calc(90dvh - 16px);
                 outline: none;
                 display: flex;
                 flex-direction: column;
@@ -6820,9 +6819,9 @@ async function init_gm_menu() {
                 align-items: center;
                 justify-content: space-between;
                 gap: 12px;
-                min-height: 53px;
+                min-height: 56px;
                 margin: 0 -20px;
-                padding: 8px 10px 8px 20px;
+                padding: 8px 12px 8px 20px;
                 text-align: left;
                 background: var(--panel);
                 border-bottom: 1px solid var(--line);
@@ -6861,8 +6860,8 @@ async function init_gm_menu() {
             }
 
             #${config_id} .tooi-icon-button {
-                width: 34px;
-                height: 34px;
+                width: 36px;
+                height: 36px;
                 display: grid;
                 place-items: center;
                 padding: 0;
@@ -6897,7 +6896,7 @@ async function init_gm_menu() {
                 left: 50%;
                 top: 50%;
                 width: 16px;
-                height: 2px;
+                height: 1.5px;
                 border-radius: 1px;
                 background: currentColor;
             }
@@ -6907,7 +6906,7 @@ async function init_gm_menu() {
 
             #${config_id} a:focus-visible,
             #${config_id} button:focus-visible {
-                outline: 2px solid var(--accent);
+                outline: 2px solid var(--text);
                 outline-offset: 2px;
             }
 
@@ -6919,9 +6918,8 @@ async function init_gm_menu() {
                 overscroll-behavior: contain;
                 scrollbar-width: thin;
                 scrollbar-color: var(--switch-off) transparent;
-                scrollbar-gutter: stable;
                 margin: 0 -20px;
-                padding: 4px 8px 12px 20px;
+                padding: 4px 20px 12px;
             }
 
             #${config_id} .section_header_holder {
@@ -6929,13 +6927,13 @@ async function init_gm_menu() {
             }
 
             #${config_id} .section_header {
-                margin: 0 0 4px;
-                padding: 0 8px;
+                margin: 0 0 2px;
+                padding: 0;
                 border: none;
                 background: transparent;
-                color: var(--text);
-                font-size: 14px;
-                font-weight: 700;
+                color: var(--muted);
+                font-size: 13px;
+                font-weight: 400;
                 text-align: left;
             }
 
@@ -6947,25 +6945,21 @@ async function init_gm_menu() {
                 gap: 16px;
                 min-height: 44px;
                 margin: 0;
-                padding: 4px 8px;
-                border-radius: 8px;
+                padding: 4px 0;
             }
 
-            #${config_id} .config_var:hover {
-                background: var(--row-hover);
-            }
-
-            #${config_id} .config_var.tooi-dim .field_label {
-                color: var(--faint);
+            /* a setting that does nothing with the others as they are */
+            #${config_id} .config_var.tooi-idle {
+                display: none;
             }
 
             #${config_id} .field_label {
                 display: block;
                 min-width: 0;
                 margin: 0;
-                font-size: 14px;
+                font-size: 15px;
                 font-weight: 400;
-                line-height: 18px;
+                line-height: 20px;
                 color: var(--text);
                 cursor: pointer;
             }
@@ -6974,20 +6968,35 @@ async function init_gm_menu() {
             #${config_id} select,
             #${config_id} input[type="text"] {
                 flex: none;
-                width: 232px;
+                width: 230px;
                 max-width: 60%;
-                height: 32px;
-                padding: 0 8px;
-                border: 1px solid var(--field-border);
-                border-radius: 4px;
-                background-color: var(--field);
+                height: 36px;
+                padding: 0 10px;
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                background-color: var(--panel);
                 color: var(--text);
-                font-size: 13px;
+                font-size: 15px;
                 outline: none;
             }
 
+            /* a select reads as its value, the arrow drawn in css */
             #${config_id} select {
+                appearance: none;
+                width: auto;
+                max-width: 250px;
+                margin-right: -10px;
+                padding-right: 28px;
+                border-color: transparent;
+                text-align-last: right;
+                text-overflow: ellipsis;
                 cursor: pointer;
+                background: linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 15px center / 5px 5px no-repeat,
+                    linear-gradient(-45deg, transparent 50%, var(--muted) 50%) right 10px center / 5px 5px no-repeat, var(--panel);
+            }
+
+            #${config_id} select:enabled:hover {
+                background-color: var(--row-hover);
             }
 
             #${config_id} select option {
@@ -6997,17 +7006,17 @@ async function init_gm_menu() {
 
             #${config_id} select:focus-visible,
             #${config_id} input[type="text"]:focus-visible {
-                border-color: var(--accent);
-                box-shadow: 0 0 0 1px var(--accent);
+                border-color: var(--text);
+                box-shadow: 0 0 0 1px var(--text);
             }
 
-            /* checkbox -> switch (X blue) */
+            /* checkbox -> switch */
             #${config_id} input[type="checkbox"] {
                 -webkit-appearance: none;
                 appearance: none;
                 position: relative;
                 flex: none;
-                width: 36px;
+                width: 34px;
                 height: 20px;
                 margin: 0;
                 border-radius: 9999px;
@@ -7025,19 +7034,20 @@ async function init_gm_menu() {
                 height: 14px;
                 border-radius: 50%;
                 background: #fff;
-                transition: transform .15s ease;
+                transition: transform .15s ease, background-color .15s ease;
             }
 
             #${config_id} input[type="checkbox"]:checked {
-                background: var(--accent);
+                background: var(--text);
             }
 
             #${config_id} input[type="checkbox"]:checked::after {
-                transform: translateX(16px);
+                transform: translateX(14px);
+                background: var(--panel);
             }
 
             #${config_id} input[type="checkbox"]:focus-visible {
-                outline: 2px solid var(--accent);
+                outline: 2px solid var(--text);
                 outline-offset: 2px;
             }
 
@@ -7057,7 +7067,7 @@ async function init_gm_menu() {
                 margin: 0 -20px;
                 padding: 10px 20px;
                 border-top: 1px solid var(--line);
-                font-size: 12px;
+                font-size: 13px;
                 color: var(--muted);
             }
 
@@ -7073,7 +7083,7 @@ async function init_gm_menu() {
             }
 
             #${config_id} .tooi-credits a {
-                color: var(--accent);
+                color: var(--muted);
                 text-decoration: none;
             }
 
@@ -7082,8 +7092,7 @@ async function init_gm_menu() {
             }
 
             #${config_id} .tooi-credits a.tooi-donate {
-                color: var(--heart);
-                font-weight: 700;
+                color: var(--text);
             }
 
             #${config_id} .tooi-credits-maintainer {
@@ -7109,7 +7118,8 @@ async function init_gm_menu() {
                 justify-content: space-between;
                 gap: 10px;
                 margin: 0 -20px;
-                padding: 12px 20px;
+                min-height: 48px;
+                padding: 8px 20px;
                 color: var(--text);
                 background: var(--panel);
                 border-top: 1px solid var(--line);
@@ -7122,9 +7132,14 @@ async function init_gm_menu() {
 
             #${config_id} .reset,
             #${config_id} .reset a {
-                color: var(--danger);
+                color: var(--muted);
                 font-size: 13px;
                 text-decoration: none;
+            }
+
+            #${config_id} .reset.tooi-sure a,
+            #${config_id} a.tooi-sure {
+                color: var(--danger);
             }
 
             #${config_id} .reset:hover,
@@ -7135,38 +7150,6 @@ async function init_gm_menu() {
             #${config_id} .saveclose_buttons,
             #${config_id}_save-status {
                 display: none !important;
-            }
-
-            #${config_id} .saveclose_buttons {
-                margin: 0;
-                height: 32px;
-                padding: 0 16px;
-                border-radius: 9999px;
-                border: 1px solid var(--field-border);
-                background: transparent;
-                color: var(--text);
-                font-size: 14px;
-                font-weight: 700;
-                cursor: pointer;
-            }
-
-            #${config_id} .saveclose_buttons:not(:disabled):hover {
-                background: var(--row-hover);
-            }
-
-            #${config_id}_saveBtn.saveclose_buttons {
-                border-color: transparent;
-                background: var(--primary);
-                color: var(--primary-text);
-            }
-
-            #${config_id}_saveBtn.saveclose_buttons:not(:disabled):hover {
-                background: var(--primary);
-                filter: brightness(0.88);
-            }
-
-            #${config_id}_save-status {
-                font-size: 13px;
             }
 
             #${config_id} .warning {
@@ -7183,10 +7166,9 @@ async function init_gm_menu() {
             @media (max-width: 600px) {
                 body#${config_id} { padding: 0; }
                 #${config_id}_wrapper { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; }
-                #${config_id} .config_var:has(select),
-                #${config_id} .config_var:has(input[type="text"]) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; }
-                #${config_id} select,
-                #${config_id} input[type="text"] { width: 100%; max-width: none; height: 40px; }
+                #${config_id} .config_var:has(input[type="text"]) { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 0; }
+                #${config_id} input[type="text"] { width: 100%; max-width: none; }
+                #${config_id} select { max-width: 50vw; }
             }
 
             @media (prefers-reduced-motion: reduce) {

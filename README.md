@@ -51,6 +51,12 @@ open an [issue](https://github.com/13c37/twOpenOriginalImage/issues) with the po
 
 ## changelog
 
+### 0.1.71
+
+- settings: a quieter look with one colour, the same as in xtweaks, in the dark and the light theme. same settings, nothing to set again.
+- settings that do nothing with the others as they are stay out of the way, for example the places while a click on a photo is left to x.
+- settings: "button click" is now "click", as it counts for photos too.
+
 ### 0.1.70
 
 - fix: `v` with no post selected opens the post on screen, not one that was scrolled out above it.
